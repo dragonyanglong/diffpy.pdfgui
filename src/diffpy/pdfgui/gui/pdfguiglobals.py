@@ -20,7 +20,7 @@ from pathlib import Path
 from diffpy.pdfgui.gui import debugoptions
 
 # Name of the program
-name = "PDFgui"
+name = "PDFgui 2.0"
 # Maximum number of files to be remembered
 MAXMRU = 5
 # The location of the configuration file
