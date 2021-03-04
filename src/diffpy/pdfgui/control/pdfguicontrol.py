@@ -529,6 +529,17 @@ class PDFGuiControl:
         redirect_stdout(io.StringIO())
         return txt
 
+    def getCMIOutput(self):
+        """Get the output from the CMI engine."""
+        txt = None
+        if self.currentFitting:
+            if self.currentFitting.cmiresults:
+                txt = self.currentFitting.cmiresults
+        return txt
+
+    def resetCMIOutput(self):
+        self.currentFitting.cmiresults = None
+        return
 
 _pdfguicontrol = None
 
