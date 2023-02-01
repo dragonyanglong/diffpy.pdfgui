@@ -64,7 +64,7 @@ class DataSetResultsPanel(wx.Panel, PDFPanel):
         grid_sizer_1.Add(self.labelQbroad, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.LEFT, 5)
         grid_sizer_1.Add(self.textCtrlQbroad, 0, wx.ALIGN_CENTER_VERTICAL, 20)
         sizer_7.Add(grid_sizer_1, 0, wx.ALL | wx.EXPAND, 5)
-        sizer_7.Add(self.buttonExport, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.ALL, 5)
+        sizer_7.Add(self.buttonExport, 0 | wx.ALIGN_RIGHT | wx.ALL, 5)
         self.SetSizer(sizer_7)
         sizer_7.Fit(self)
         self.Layout()
