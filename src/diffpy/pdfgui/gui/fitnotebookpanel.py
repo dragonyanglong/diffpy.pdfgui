@@ -26,33 +26,27 @@ class FitNotebookPanel(wx.Panel, PDFPanel):
         # begin wxGlade: FitNotebookPanel.__init__
         kwds["style"] = kwds.get("style", 0) | wx.TAB_TRAVERSAL
         wx.Panel.__init__(self, *args, **kwds)
-        self.fitnotebook = wx.Notebook(self, wx.ID_ANY, style=0)
-        self.parametersPanel = ParametersPanel(self.fitnotebook, wx.ID_ANY)
-        self.resultsPanel = ResultsPanel(self.fitnotebook, wx.ID_ANY)
 
-        self.__set_properties()
-        self.__do_layout()
+        sizer_1 = wx.BoxSizer(wx.HORIZONTAL)
+
+        self.fitnotebook = wx.Notebook(self, wx.ID_ANY, style=0)
+        sizer_1.Add(self.fitnotebook, 1, wx.EXPAND, 0)
+
+        self.parametersPanel = ParametersPanel(self.fitnotebook, wx.ID_ANY)
+        self.fitnotebook.AddPage(self.parametersPanel, "Parameters")
+
+        self.resultsPanel = ResultsPanel(self.fitnotebook, wx.ID_ANY)
+        self.fitnotebook.AddPage(self.resultsPanel, "Results")
+
+        self.SetSizer(sizer_1)
+        sizer_1.Fit(self)
+
+        self.Layout()
 
         self.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, self.onPageChanged, self.fitnotebook)
         self.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGING, self.onPageChanging, self.fitnotebook)
         # end wxGlade
         self.__customProperties()
-
-    def __set_properties(self):
-        # begin wxGlade: FitNotebookPanel.__set_properties
-        pass
-        # end wxGlade
-
-    def __do_layout(self):
-        # begin wxGlade: FitNotebookPanel.__do_layout
-        sizer_1 = wx.BoxSizer(wx.HORIZONTAL)
-        self.fitnotebook.AddPage(self.parametersPanel, "Parameters")
-        self.fitnotebook.AddPage(self.resultsPanel, "Results")
-        sizer_1.Add(self.fitnotebook, 1, wx.EXPAND, 0)
-        self.SetSizer(sizer_1)
-        sizer_1.Fit(self)
-        self.Layout()
-        # end wxGlade
 
     def __customProperties(self):
         """Set the custom properties."""

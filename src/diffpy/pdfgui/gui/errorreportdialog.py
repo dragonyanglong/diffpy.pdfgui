@@ -60,49 +60,51 @@ class ErrorReportDialog(wx.Dialog):
         kwds["style"] = kwds.get("style", 0) | wx.DEFAULT_DIALOG_STYLE | wx.MAXIMIZE_BOX | wx.MINIMIZE_BOX | wx.RESIZE_BORDER
         wx.Dialog.__init__(self, *args, **kwds)
         self.SetSize((540, 600))
-        self.label_header = wx.html.HtmlWindow(self, wx.ID_ANY)
-        self.label_log = wx.StaticText(self, wx.ID_ANY, "Error Log:")
-        self.text_ctrl_log = wx.TextCtrl(self, wx.ID_ANY, "", style=wx.TE_MULTILINE | wx.TE_READONLY)
-        self.static_line_1 = wx.StaticLine(self, wx.ID_ANY)
-        self.button_google = wx.Button(self, wx.ID_ANY, "Google This Error")
-        self.button_copyErrorLog = wx.Button(self, wx.ID_ANY, "Copy Error Log")
-        self.button_close = wx.Button(self, wx.ID_CANCEL, "Close")
+        self.SetTitle("Problem Report for PDFgui")
 
-        self.__set_properties()
-        self.__do_layout()
+        sizer_main = wx.BoxSizer(wx.VERTICAL)
+
+        sizer_label = wx.BoxSizer(wx.HORIZONTAL)
+        sizer_main.Add(sizer_label, 1, wx.ALL | wx.EXPAND, 5)
+
+        self.label_header = wx.html.HtmlWindow(self, wx.ID_ANY)
+        sizer_label.Add(self.label_header, 1, wx.EXPAND, 5)
+
+        sizer_log = wx.BoxSizer(wx.VERTICAL)
+        sizer_main.Add(sizer_log, 3, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 10)
+
+        self.label_log = wx.StaticText(self, wx.ID_ANY, "Error Log:")
+        sizer_log.Add(self.label_log, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 5)
+
+        self.text_ctrl_log = wx.TextCtrl(self, wx.ID_ANY, "", style=wx.TE_MULTILINE | wx.TE_READONLY)
+        sizer_log.Add(self.text_ctrl_log, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 5)
+
+        self.static_line_1 = wx.StaticLine(self, wx.ID_ANY)
+        sizer_main.Add(self.static_line_1, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 5)
+
+        sizer_buttons = wx.BoxSizer(wx.HORIZONTAL)
+        sizer_main.Add(sizer_buttons, 0, wx.EXPAND, 0)
+
+        sizer_buttons.Add((20, 20), 1, 0, 0)
+
+        self.button_google = wx.Button(self, wx.ID_ANY, "Google This Error")
+        sizer_buttons.Add(self.button_google, 0, wx.ALL, 5)
+
+        self.button_copyErrorLog = wx.Button(self, wx.ID_ANY, "Copy Error Log")
+        sizer_buttons.Add(self.button_copyErrorLog, 0, wx.ALL, 5)
+
+        self.button_close = wx.Button(self, wx.ID_CANCEL, "Close")
+        sizer_buttons.Add(self.button_close, 0, wx.ALL, 5)
+
+        self.SetSizer(sizer_main)
+
+        self.Layout()
 
         self.Bind(wx.EVT_BUTTON, self.onGoogle, self.button_google)
         self.Bind(wx.EVT_BUTTON, self.onCopyErrorLog, self.button_copyErrorLog)
         # end wxGlade
         self.__customProperties()
         return
-
-    def __set_properties(self):
-        # begin wxGlade: ErrorReportDialog.__set_properties
-        self.SetTitle("Problem Report for PDFgui")
-        self.SetSize((540, 600))
-        # end wxGlade
-
-    def __do_layout(self):
-        # begin wxGlade: ErrorReportDialog.__do_layout
-        sizer_main = wx.BoxSizer(wx.VERTICAL)
-        sizer_buttons = wx.BoxSizer(wx.HORIZONTAL)
-        sizer_log = wx.BoxSizer(wx.VERTICAL)
-        sizer_label = wx.BoxSizer(wx.HORIZONTAL)
-        sizer_label.Add(self.label_header, 1, wx.EXPAND, 5)
-        sizer_main.Add(sizer_label, 1, wx.ALL | wx.EXPAND, 5)
-        sizer_log.Add(self.label_log, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 5)
-        sizer_log.Add(self.text_ctrl_log, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 5)
-        sizer_main.Add(sizer_log, 3, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 10)
-        sizer_main.Add(self.static_line_1, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 5)
-        sizer_buttons.Add((20, 20), 1, 0, 0)
-        sizer_buttons.Add(self.button_google, 0, wx.ALL, 5)
-        sizer_buttons.Add(self.button_copyErrorLog, 0, wx.ALL, 5)
-        sizer_buttons.Add(self.button_close, 0, wx.ALL, 5)
-        sizer_main.Add(sizer_buttons, 0, wx.EXPAND, 0)
-        self.SetSizer(sizer_main)
-        self.Layout()
-        # end wxGlade
 
     def __customProperties(self):
         """Set custom properties."""

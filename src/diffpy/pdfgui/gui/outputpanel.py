@@ -24,27 +24,23 @@ class OutputPanel(wx.Panel,PDFPanel):
         # begin wxGlade: OutputPanel.__init__
         kwds["style"] = kwds.get("style", 0) | wx.TAB_TRAVERSAL
         wx.Panel.__init__(self, *args, **kwds)
-        self.outputTextCtrl = wx.TextCtrl(self, wx.ID_ANY, "", style=wx.HSCROLL | wx.TE_MULTILINE | wx.TE_READONLY)
 
-        self.__set_properties()
-        self.__do_layout()
+        sizer_1 = wx.BoxSizer(wx.VERTICAL)
+
+        self.outputTextCtrl = wx.TextCtrl(self, wx.ID_ANY, "", style=wx.HSCROLL | wx.TE_MULTILINE | wx.TE_READONLY)
+        sizer_1.Add(self.outputTextCtrl, 1, wx.ALL | wx.EXPAND, 0)
+
+        self.SetSizer(sizer_1)
+        sizer_1.Fit(self)
+
+        self.Layout()
         # end wxGlade
         self.__customProperties()
 
     def __set_properties(self):
-        # begin wxGlade: OutputPanel.__set_properties
+        # Content of this block not found. Did you rename this class?
         pass
-        # end wxGlade
         return
-
-    def __do_layout(self):
-        # begin wxGlade: OutputPanel.__do_layout
-        sizer_1 = wx.BoxSizer(wx.VERTICAL)
-        sizer_1.Add(self.outputTextCtrl, 1, wx.ALL | wx.EXPAND, 0)
-        self.SetSizer(sizer_1)
-        sizer_1.Fit(self)
-        self.Layout()
-        # end wxGlade
 
     def __customProperties(self):
         """Set the custom properties."""

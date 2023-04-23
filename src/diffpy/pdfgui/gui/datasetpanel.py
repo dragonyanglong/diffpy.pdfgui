@@ -28,46 +28,50 @@ class DataSetPanel(wx.Panel, PDFPanel):
         # begin wxGlade: DataSetPanel.__init__
         kwds["style"] = kwds.get("style", 0) | wx.TAB_TRAVERSAL
         wx.Panel.__init__(self, *args, **kwds)
-        self.dataSetNotebook = wx.Notebook(self, wx.ID_ANY, style=0)
-        self.configurePage = wx.Panel(self.dataSetNotebook, wx.ID_ANY)
-        self.configurePanel = DataSetConfigurePanel(self.configurePage, wx.ID_ANY)
-        self.constraintsPage = wx.Panel(self.dataSetNotebook, wx.ID_ANY)
-        self.constraintPanel = DataSetConstraintPanel(self.constraintsPage, wx.ID_ANY)
-        self.resultsPage = wx.Panel(self.dataSetNotebook, wx.ID_ANY)
-        self.resultsPanel = DataSetResultsPanel(self.resultsPage, wx.ID_ANY)
 
-        self.__set_properties()
-        self.__do_layout()
+        sizer_3 = wx.BoxSizer(wx.VERTICAL)
+
+        self.dataSetNotebook = wx.Notebook(self, wx.ID_ANY, style=0)
+        sizer_3.Add(self.dataSetNotebook, 1, wx.EXPAND, 0)
+
+        self.configurePage = wx.Panel(self.dataSetNotebook, wx.ID_ANY)
+        self.dataSetNotebook.AddPage(self.configurePage, "Configure")
+
+        sizer_1 = wx.BoxSizer(wx.HORIZONTAL)
+
+        self.configurePanel = DataSetConfigurePanel(self.configurePage, wx.ID_ANY)
+        sizer_1.Add(self.configurePanel, 1, wx.EXPAND, 0)
+
+        self.constraintsPage = wx.Panel(self.dataSetNotebook, wx.ID_ANY)
+        self.dataSetNotebook.AddPage(self.constraintsPage, "Constraints")
+
+        sizer_6 = wx.BoxSizer(wx.HORIZONTAL)
+
+        self.constraintPanel = DataSetConstraintPanel(self.constraintsPage, wx.ID_ANY)
+        sizer_6.Add(self.constraintPanel, 1, wx.EXPAND, 0)
+
+        self.resultsPage = wx.Panel(self.dataSetNotebook, wx.ID_ANY)
+        self.dataSetNotebook.AddPage(self.resultsPage, "Results")
+
+        sizer_7 = wx.BoxSizer(wx.HORIZONTAL)
+
+        self.resultsPanel = DataSetResultsPanel(self.resultsPage, wx.ID_ANY)
+        sizer_7.Add(self.resultsPanel, 1, wx.EXPAND, 0)
+
+        self.resultsPage.SetSizer(sizer_7)
+
+        self.constraintsPage.SetSizer(sizer_6)
+
+        self.configurePage.SetSizer(sizer_1)
+
+        self.SetSizer(sizer_3)
+        sizer_3.Fit(self)
+
+        self.Layout()
 
         self.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, self.onNotebookChanged, self.dataSetNotebook)
         # end wxGlade
         self.__customProperties()
-
-    def __set_properties(self):
-        # begin wxGlade: DataSetPanel.__set_properties
-        pass
-        # end wxGlade
-
-    def __do_layout(self):
-        # begin wxGlade: DataSetPanel.__do_layout
-        sizer_3 = wx.BoxSizer(wx.VERTICAL)
-        sizer_7 = wx.BoxSizer(wx.HORIZONTAL)
-        sizer_6 = wx.BoxSizer(wx.HORIZONTAL)
-        sizer_1 = wx.BoxSizer(wx.HORIZONTAL)
-        sizer_1.Add(self.configurePanel, 1, wx.EXPAND, 0)
-        self.configurePage.SetSizer(sizer_1)
-        sizer_6.Add(self.constraintPanel, 1, wx.EXPAND, 0)
-        self.constraintsPage.SetSizer(sizer_6)
-        sizer_7.Add(self.resultsPanel, 1, wx.EXPAND, 0)
-        self.resultsPage.SetSizer(sizer_7)
-        self.dataSetNotebook.AddPage(self.configurePage, "Configure")
-        self.dataSetNotebook.AddPage(self.constraintsPage, "Constraints")
-        self.dataSetNotebook.AddPage(self.resultsPage, "Results")
-        sizer_3.Add(self.dataSetNotebook, 1, wx.EXPAND, 0)
-        self.SetSizer(sizer_3)
-        sizer_3.Fit(self)
-        self.Layout()
-        # end wxGlade
 
     # USER CONFIGURATION CODE #################################################
 

@@ -26,37 +26,33 @@ class JournalPanel(wx.Panel, PDFPanel):
         # begin wxGlade: JournalPanel.__init__
         kwds["style"] = kwds.get("style", 0) | wx.TAB_TRAVERSAL
         wx.Panel.__init__(self, *args, **kwds)
-        self.textCtrlJournal = wx.TextCtrl(self, wx.ID_ANY, "", style=wx.TE_MULTILINE)
-        self.exportButton = wx.Button(self, wx.ID_ANY, "Export")
-        self.closeButton = wx.Button(self, wx.ID_CLOSE, "")
 
-        self.__set_properties()
-        self.__do_layout()
+        sizer_1 = wx.BoxSizer(wx.VERTICAL)
+
+        self.textCtrlJournal = wx.TextCtrl(self, wx.ID_ANY, "", style=wx.TE_MULTILINE)
+        sizer_1.Add(self.textCtrlJournal, 1, wx.EXPAND, 0)
+
+        sizer_2 = wx.BoxSizer(wx.HORIZONTAL)
+        sizer_1.Add(sizer_2, 0, wx.EXPAND, 0)
+
+        sizer_2.Add((1, 1), 1, 0, 0)
+
+        self.exportButton = wx.Button(self, wx.ID_ANY, "Export")
+        sizer_2.Add(self.exportButton, 0, wx.ALL, 5)
+
+        self.closeButton = wx.Button(self, wx.ID_CLOSE, "")
+        sizer_2.Add(self.closeButton, 0, wx.ALL, 5)
+
+        self.SetSizer(sizer_1)
+        sizer_1.Fit(self)
+
+        self.Layout()
 
         self.Bind(wx.EVT_TEXT, self.onText, self.textCtrlJournal)
         self.Bind(wx.EVT_BUTTON, self.onExport, self.exportButton)
         self.Bind(wx.EVT_BUTTON, self.onClose, self.closeButton)
         # end wxGlade
         self.__customProperties()
-
-    def __set_properties(self):
-        # begin wxGlade: JournalPanel.__set_properties
-        pass
-        # end wxGlade
-
-    def __do_layout(self):
-        # begin wxGlade: JournalPanel.__do_layout
-        sizer_1 = wx.BoxSizer(wx.VERTICAL)
-        sizer_2 = wx.BoxSizer(wx.HORIZONTAL)
-        sizer_1.Add(self.textCtrlJournal, 1, wx.EXPAND, 0)
-        sizer_2.Add((1, 1), 1, 0, 0)
-        sizer_2.Add(self.exportButton, 0, wx.ALL, 5)
-        sizer_2.Add(self.closeButton, 0, wx.ALL, 5)
-        sizer_1.Add(sizer_2, 0, wx.EXPAND, 0)
-        self.SetSizer(sizer_1)
-        sizer_1.Fit(self)
-        self.Layout()
-        # end wxGlade
 
     def __customProperties(self):
         """Custom Properties go here."""

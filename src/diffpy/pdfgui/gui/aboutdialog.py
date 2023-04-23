@@ -74,28 +74,105 @@ class DialogAbout(wx.Dialog):
         kwds["style"] = kwds.get("style", 0) | wx.DEFAULT_DIALOG_STYLE
         wx.Dialog.__init__(self, *args, **kwds)
         self.SetSize((600, 595))
-        self.bitmap_logo = wx.StaticBitmap(self, wx.ID_ANY, wx.Bitmap(iconpath("logo.png")))
-        self.label_title = wx.StaticText(self, wx.ID_ANY, "PDFgui")
-        self.label_version = wx.StaticText(self, wx.ID_ANY, "")
-        self.label_build = wx.StaticText(self, wx.ID_ANY, "Build:")
-        self.label_svnrevision = wx.StaticText(self, wx.ID_ANY, "")
-        self.label_copyright = wx.StaticText(self, wx.ID_ANY, "")
-        self.label_author = wx.StaticText(self, wx.ID_ANY, "author")
-        self.hyperlink = wx.lib.agw.hyperlink.HyperLinkCtrl(self, wx.ID_ANY, _homepage, URL=_homepage)
-        self.hyperlink_license = wx.lib.agw.hyperlink.HyperLinkCtrl(self, wx.ID_ANY, _license, URL=_license)
-        self.static_line_1 = wx.StaticLine(self, wx.ID_ANY)
-        self.label_acknowledgement = wx.StaticText(self, wx.ID_ANY, "")
-        self.hyperlink_paper = wx.lib.agw.hyperlink.HyperLinkCtrl(self, wx.ID_ANY, _paper, URL=_paper)
-        self.static_line_2 = wx.StaticLine(self, wx.ID_ANY)
-        self.bitmap_button_nsf = wx.BitmapButton(self, wx.ID_ANY, wx.NullBitmap, style=wx.BU_AUTODRAW)
-        self.bitmap_button_danse = wx.BitmapButton(self, wx.ID_ANY, wx.NullBitmap, style=wx.BU_AUTODRAW)
-        self.bitmap_button_msu = wx.BitmapButton(self, wx.ID_ANY, wx.NullBitmap, style=wx.BU_AUTODRAW)
-        self.bitmap_button_columbia = wx.BitmapButton(self, wx.ID_ANY, wx.NullBitmap, style=wx.BU_AUTODRAW)
-        self.static_line_3 = wx.StaticLine(self, wx.ID_ANY)
-        self.button_OK = wx.Button(self, wx.ID_OK, "OK")
+        self.SetTitle("About")
 
-        self.__set_properties()
-        self.__do_layout()
+        sizer_main = wx.BoxSizer(wx.VERTICAL)
+
+        sizer_header = wx.BoxSizer(wx.HORIZONTAL)
+        sizer_main.Add(sizer_header, 0, wx.BOTTOM | wx.EXPAND, 3)
+
+        self.bitmap_logo = wx.StaticBitmap(self, wx.ID_ANY, wx.Bitmap(iconpath("logo.png")))
+        sizer_header.Add(self.bitmap_logo, 0, wx.EXPAND, 0)
+
+        sizer_titles = wx.BoxSizer(wx.VERTICAL)
+        sizer_header.Add(sizer_titles, 0, wx.EXPAND, 0)
+
+        sizer_title = wx.BoxSizer(wx.HORIZONTAL)
+        sizer_titles.Add(sizer_title, 0, wx.EXPAND, 0)
+
+        self.label_title = wx.StaticText(self, wx.ID_ANY, "PDFgui")
+        self.label_title.SetFont(wx.Font(26, wx.FONTFAMILY_DEFAULT, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_BOLD, 0, ""))
+        sizer_title.Add(self.label_title, 0, wx.EXPAND | wx.LEFT | wx.TOP, 10)
+
+        sizer_title.Add((20, 20), 0, wx.EXPAND, 0)
+
+        self.label_version = wx.StaticText(self, wx.ID_ANY, "")
+        self.label_version.SetFont(wx.Font(26, wx.FONTFAMILY_DEFAULT, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_NORMAL, 0, ""))
+        sizer_title.Add(self.label_version, 0, wx.ALIGN_BOTTOM | wx.RIGHT, 10)
+
+        sizer_build = wx.BoxSizer(wx.HORIZONTAL)
+        sizer_titles.Add(sizer_build, 0, wx.EXPAND | wx.TOP, 5)
+
+        self.label_build = wx.StaticText(self, wx.ID_ANY, "Build:")
+        sizer_build.Add(self.label_build, 0, wx.LEFT | wx.RIGHT, 10)
+
+        self.label_svnrevision = wx.StaticText(self, wx.ID_ANY, "")
+        sizer_build.Add(self.label_svnrevision, 0, 0, 0)
+
+        self.label_copyright = wx.StaticText(self, wx.ID_ANY, "")
+        sizer_titles.Add(self.label_copyright, 0, wx.LEFT | wx.RIGHT | wx.TOP, 10)
+
+        self.label_author = wx.StaticText(self, wx.ID_ANY, "author")
+        sizer_titles.Add(self.label_author, 0, wx.LEFT | wx.RIGHT, 10)
+
+        self.hyperlink = wx.lib.agw.hyperlink.HyperLinkCtrl(self, wx.ID_ANY, _homepage, URL=_homepage)
+        sizer_titles.Add(self.hyperlink, 0, wx.LEFT | wx.RIGHT, 10)
+
+        sizer_titles.Add((20, 20), 0, 0, 0)
+
+        self.hyperlink_license = wx.lib.agw.hyperlink.HyperLinkCtrl(self, wx.ID_ANY, _license, URL=_license)
+        self.hyperlink_license.Enable(False)
+        self.hyperlink_license.Hide()
+        sizer_titles.Add(self.hyperlink_license, 0, wx.LEFT | wx.RIGHT, 10)
+
+        self.static_line_1 = wx.StaticLine(self, wx.ID_ANY)
+        sizer_main.Add(self.static_line_1, 0, wx.EXPAND, 0)
+
+        self.label_acknowledgement = wx.StaticText(self, wx.ID_ANY, "")
+        sizer_main.Add(self.label_acknowledgement, 0, wx.BOTTOM | wx.LEFT | wx.TOP, 7)
+
+        self.hyperlink_paper = wx.lib.agw.hyperlink.HyperLinkCtrl(self, wx.ID_ANY, _paper, URL=_paper)
+        sizer_main.Add(self.hyperlink_paper, 0, wx.BOTTOM | wx.LEFT | wx.TOP, 7)
+
+        self.static_line_2 = wx.StaticLine(self, wx.ID_ANY)
+        sizer_main.Add(self.static_line_2, 0, wx.EXPAND, 0)
+
+        sizer_logos = wx.BoxSizer(wx.HORIZONTAL)
+        sizer_main.Add(sizer_logos, 0, wx.EXPAND, 0)
+
+        self.bitmap_button_nsf = wx.BitmapButton(self, wx.ID_ANY, wx.NullBitmap, style=wx.BU_AUTODRAW)
+        self.bitmap_button_nsf.SetSize(self.bitmap_button_nsf.GetBestSize())
+        sizer_logos.Add(self.bitmap_button_nsf, 0, wx.LEFT, 2)
+
+        self.bitmap_button_danse = wx.BitmapButton(self, wx.ID_ANY, wx.NullBitmap, style=wx.BU_AUTODRAW)
+        self.bitmap_button_danse.SetSize(self.bitmap_button_danse.GetBestSize())
+        sizer_logos.Add(self.bitmap_button_danse, 0, wx.LEFT, 2)
+
+        self.bitmap_button_msu = wx.BitmapButton(self, wx.ID_ANY, wx.NullBitmap, style=wx.BU_AUTODRAW)
+        self.bitmap_button_msu.SetSize(self.bitmap_button_msu.GetBestSize())
+        sizer_logos.Add(self.bitmap_button_msu, 0, wx.LEFT, 2)
+
+        self.bitmap_button_columbia = wx.BitmapButton(self, wx.ID_ANY, wx.NullBitmap, style=wx.BU_AUTODRAW)
+        self.bitmap_button_columbia.SetSize(self.bitmap_button_columbia.GetBestSize())
+        sizer_logos.Add(self.bitmap_button_columbia, 0, wx.LEFT, 2)
+
+        sizer_logos.Add((50, 50), 0, 0, 0)
+
+        self.static_line_3 = wx.StaticLine(self, wx.ID_ANY)
+        sizer_main.Add(self.static_line_3, 0, wx.EXPAND, 0)
+
+        sizer_button = wx.BoxSizer(wx.HORIZONTAL)
+        sizer_main.Add(sizer_button, 0, wx.EXPAND, 0)
+
+        sizer_button.Add((20, 20), 1, wx.EXPAND, 0)
+
+        self.button_OK = wx.Button(self, wx.ID_OK, "OK")
+        sizer_button.Add(self.button_OK, 0, wx.RIGHT, 10)
+
+        self.SetSizer(sizer_main)
+
+        self.Layout()
+        self.Centre()
 
         self.Bind(wx.EVT_BUTTON, self.onNsfLogo, self.bitmap_button_nsf)
         self.Bind(wx.EVT_BUTTON, self.onDanseLogo, self.bitmap_button_danse)
@@ -131,63 +208,6 @@ class DialogAbout(wx.Dialog):
         self.Fit()
         return
 
-
-    def __set_properties(self):
-        # begin wxGlade: DialogAbout.__set_properties
-        self.SetTitle("About")
-        self.SetSize((600, 595))
-        self.label_title.SetFont(wx.Font(26, wx.FONTFAMILY_DEFAULT, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_BOLD, 0, ""))
-        self.label_version.SetFont(wx.Font(26, wx.FONTFAMILY_DEFAULT, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_NORMAL, 0, ""))
-        self.hyperlink_license.Enable(False)
-        self.hyperlink_license.Hide()
-        self.bitmap_button_nsf.SetSize(self.bitmap_button_nsf.GetBestSize())
-        self.bitmap_button_danse.SetSize(self.bitmap_button_danse.GetBestSize())
-        self.bitmap_button_msu.SetSize(self.bitmap_button_msu.GetBestSize())
-        self.bitmap_button_columbia.SetSize(self.bitmap_button_columbia.GetBestSize())
-        # end wxGlade
-
-    def __do_layout(self):
-        # begin wxGlade: DialogAbout.__do_layout
-        sizer_main = wx.BoxSizer(wx.VERTICAL)
-        sizer_button = wx.BoxSizer(wx.HORIZONTAL)
-        sizer_logos = wx.BoxSizer(wx.HORIZONTAL)
-        sizer_header = wx.BoxSizer(wx.HORIZONTAL)
-        sizer_titles = wx.BoxSizer(wx.VERTICAL)
-        sizer_build = wx.BoxSizer(wx.HORIZONTAL)
-        sizer_title = wx.BoxSizer(wx.HORIZONTAL)
-        sizer_header.Add(self.bitmap_logo, 0, wx.EXPAND, 0)
-        sizer_title.Add(self.label_title, 0, wx.EXPAND | wx.LEFT | wx.TOP, 10)
-        sizer_title.Add((20, 20), 0, wx.EXPAND, 0)
-        sizer_title.Add(self.label_version, 0, wx.ALIGN_BOTTOM | wx.RIGHT, 10)
-        sizer_titles.Add(sizer_title, 0, wx.EXPAND, 0)
-        sizer_build.Add(self.label_build, 0, wx.LEFT | wx.RIGHT, 10)
-        sizer_build.Add(self.label_svnrevision, 0, 0, 0)
-        sizer_titles.Add(sizer_build, 0, wx.EXPAND | wx.TOP, 5)
-        sizer_titles.Add(self.label_copyright, 0, wx.LEFT | wx.RIGHT | wx.TOP, 10)
-        sizer_titles.Add(self.label_author, 0, wx.LEFT | wx.RIGHT, 10)
-        sizer_titles.Add(self.hyperlink, 0, wx.LEFT | wx.RIGHT, 10)
-        sizer_titles.Add((20, 20), 0, 0, 0)
-        sizer_titles.Add(self.hyperlink_license, 0, wx.LEFT | wx.RIGHT, 10)
-        sizer_header.Add(sizer_titles, 0, wx.EXPAND, 0)
-        sizer_main.Add(sizer_header, 0, wx.BOTTOM | wx.EXPAND, 3)
-        sizer_main.Add(self.static_line_1, 0, wx.EXPAND, 0)
-        sizer_main.Add(self.label_acknowledgement, 0, wx.BOTTOM | wx.LEFT | wx.TOP, 7)
-        sizer_main.Add(self.hyperlink_paper, 0, wx.BOTTOM | wx.LEFT | wx.TOP, 7)
-        sizer_main.Add(self.static_line_2, 0, wx.EXPAND, 0)
-        sizer_logos.Add(self.bitmap_button_nsf, 0, wx.LEFT, 2)
-        sizer_logos.Add(self.bitmap_button_danse, 0, wx.LEFT, 2)
-        sizer_logos.Add(self.bitmap_button_msu, 0, wx.LEFT, 2)
-        sizer_logos.Add(self.bitmap_button_columbia, 0, wx.LEFT, 2)
-        sizer_logos.Add((50, 50), 0, 0, 0)
-        sizer_main.Add(sizer_logos, 0, wx.EXPAND, 0)
-        sizer_main.Add(self.static_line_3, 0, wx.EXPAND, 0)
-        sizer_button.Add((20, 20), 1, wx.EXPAND, 0)
-        sizer_button.Add(self.button_OK, 0, wx.RIGHT, 10)
-        sizer_main.Add(sizer_button, 0, wx.EXPAND, 0)
-        self.SetSizer(sizer_main)
-        self.Layout()
-        self.Centre()
-        # end wxGlade
 
     def onNsfLogo(self, event): # wxGlade: DialogAbout.<event_handler>
         launchBrowser("https://www.nsf.gov")

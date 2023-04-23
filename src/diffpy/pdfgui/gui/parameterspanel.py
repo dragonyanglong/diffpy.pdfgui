@@ -41,11 +41,29 @@ class ParametersPanel(wx.Panel, PDFPanel):
         # begin wxGlade: ParametersPanel.__init__
         kwds["style"] = kwds.get("style", 0) | wx.TAB_TRAVERSAL
         wx.Panel.__init__(self, *args, **kwds)
-        self.grid_parameters = AutoWidthLabelsGrid(self, wx.ID_ANY, size=(1, 1))
-        self.button_applyparameters = wx.Button(self, wx.ID_ANY, "Apply parameters")
 
-        self.__set_properties()
-        self.__do_layout()
+        sizer_1 = wx.BoxSizer(wx.VERTICAL)
+
+        self.grid_parameters = AutoWidthLabelsGrid(self, wx.ID_ANY, size=(1, 1))
+        self.grid_parameters.CreateGrid(0, 3)
+        self.grid_parameters.EnableDragRowSize(0)
+        self.grid_parameters.SetColLabelValue(0, "Initial")
+        self.grid_parameters.SetColLabelValue(1, "Fixed")
+        self.grid_parameters.SetColLabelValue(2, "Refined")
+        sizer_1.Add(self.grid_parameters, 1, wx.EXPAND, 0)
+
+        sizer_buttons = wx.BoxSizer(wx.HORIZONTAL)
+        sizer_1.Add(sizer_buttons, 0, wx.EXPAND, 0)
+
+        sizer_buttons.Add((20, 20), 1, 0, 0)
+
+        self.button_applyparameters = wx.Button(self, wx.ID_ANY, "Apply parameters")
+        sizer_buttons.Add(self.button_applyparameters, 0, wx.ALL, 5)
+
+        self.SetSizer(sizer_1)
+        sizer_1.Fit(self)
+
+        self.Layout()
 
         self.Bind(wx.grid.EVT_GRID_CMD_CELL_CHANGED, self.onCellChange, self.grid_parameters)
         self.Bind(wx.grid.EVT_GRID_CMD_CELL_LEFT_CLICK, self.onCellLeftClick, self.grid_parameters)
@@ -58,34 +76,12 @@ class ParametersPanel(wx.Panel, PDFPanel):
         return
 
 
-    def __set_properties(self):
-        # begin wxGlade: ParametersPanel.__set_properties
-        self.grid_parameters.CreateGrid(0, 3)
-        self.grid_parameters.EnableDragRowSize(0)
-        self.grid_parameters.SetColLabelValue(0, "Initial")
-        self.grid_parameters.SetColLabelValue(1, "Fixed")
-        self.grid_parameters.SetColLabelValue(2, "Refined")
-        # end wxGlade
-
         # set the second column to display boolean values
         attr = wx.grid.GridCellAttr()
         attr.SetEditor(wx.grid.GridCellBoolEditor())
         attr.SetRenderer(wx.grid.GridCellBoolRenderer())
         self.grid_parameters.SetColAttr(1, attr)
 
-
-    def __do_layout(self):
-        # begin wxGlade: ParametersPanel.__do_layout
-        sizer_1 = wx.BoxSizer(wx.VERTICAL)
-        sizer_buttons = wx.BoxSizer(wx.HORIZONTAL)
-        sizer_1.Add(self.grid_parameters, 1, wx.EXPAND, 0)
-        sizer_buttons.Add((20, 20), 1, 0, 0)
-        sizer_buttons.Add(self.button_applyparameters, 0, wx.ALL, 5)
-        sizer_1.Add(sizer_buttons, 0, wx.EXPAND, 0)
-        self.SetSizer(sizer_1)
-        sizer_1.Fit(self)
-        self.Layout()
-        # end wxGlade
 
     ##########################################################################
     # Misc Methods

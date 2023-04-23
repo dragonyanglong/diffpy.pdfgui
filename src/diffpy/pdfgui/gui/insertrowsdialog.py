@@ -23,38 +23,38 @@ class InsertRowsDialog(wx.Dialog):
         # begin wxGlade: InsertRowsDialog.__init__
         kwds["style"] = kwds.get("style", 0) | wx.DEFAULT_DIALOG_STYLE
         wx.Dialog.__init__(self, *args, **kwds)
-        self.Rows = wx.StaticText(self, wx.ID_ANY, "Rows:")
-        self.spin_ctrl_Rows = wx.SpinCtrl(self, wx.ID_ANY, "1", min=0, max=100, style=0)
-        self.radio_box_where = wx.RadioBox(self, wx.ID_ANY, "", choices=["Above", "Below"], majorDimension=2, style=wx.RA_SPECIFY_ROWS)
-        self.button_OK = wx.Button(self, wx.ID_OK, "OK")
-        self.button_Cancel = wx.Button(self, wx.ID_CANCEL, "Cancel")
-
-        self.__set_properties()
-        self.__do_layout()
-        # end wxGlade
-
-    def __set_properties(self):
-        # begin wxGlade: InsertRowsDialog.__set_properties
         self.SetTitle("InsertRows")
-        self.radio_box_where.SetSelection(1)
-        # end wxGlade
 
-    def __do_layout(self):
-        # begin wxGlade: InsertRowsDialog.__do_layout
         sizer_horiz = wx.BoxSizer(wx.HORIZONTAL)
-        sizer_right_vert = wx.BoxSizer(wx.VERTICAL)
+
         sizer_left_vert = wx.BoxSizer(wx.VERTICAL)
-        sizer_4 = wx.BoxSizer(wx.HORIZONTAL)
-        sizer_4.Add(self.Rows, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
-        sizer_4.Add(self.spin_ctrl_Rows, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
-        sizer_left_vert.Add(sizer_4, 0, wx.EXPAND, 0)
-        sizer_left_vert.Add(self.radio_box_where, 0, wx.ALL | wx.EXPAND, 5)
         sizer_horiz.Add(sizer_left_vert, 0, wx.EXPAND, 0)
-        sizer_right_vert.Add(self.button_OK, 0, wx.ALL, 5)
-        sizer_right_vert.Add(self.button_Cancel, 0, wx.ALL, 5)
+
+        sizer_4 = wx.BoxSizer(wx.HORIZONTAL)
+        sizer_left_vert.Add(sizer_4, 0, wx.EXPAND, 0)
+
+        self.Rows = wx.StaticText(self, wx.ID_ANY, "Rows:")
+        sizer_4.Add(self.Rows, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
+
+        self.spin_ctrl_Rows = wx.SpinCtrl(self, wx.ID_ANY, "1", min=0, max=100, style=0)
+        sizer_4.Add(self.spin_ctrl_Rows, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
+
+        self.radio_box_where = wx.RadioBox(self, wx.ID_ANY, "", choices=["Above", "Below"], majorDimension=2, style=wx.RA_SPECIFY_ROWS)
+        self.radio_box_where.SetSelection(1)
+        sizer_left_vert.Add(self.radio_box_where, 0, wx.ALL | wx.EXPAND, 5)
+
+        sizer_right_vert = wx.BoxSizer(wx.VERTICAL)
         sizer_horiz.Add(sizer_right_vert, 0, wx.EXPAND, 0)
+
+        self.button_OK = wx.Button(self, wx.ID_OK, "OK")
+        sizer_right_vert.Add(self.button_OK, 0, wx.ALL, 5)
+
+        self.button_Cancel = wx.Button(self, wx.ID_CANCEL, "Cancel")
+        sizer_right_vert.Add(self.button_Cancel, 0, wx.ALL, 5)
+
         self.SetSizer(sizer_horiz)
         sizer_horiz.Fit(self)
+
         self.Layout()
         # end wxGlade
 
