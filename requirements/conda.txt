@@ -1,6 +1,7 @@
 numpy
 wxpython
-diffpy.pdffit2
+diffpy.srfit
+diffpy.srreal
 diffpy.structure
 diffpy.utils
 matplotlib-base

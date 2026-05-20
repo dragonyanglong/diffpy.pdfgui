@@ -316,8 +316,8 @@ class DopingSeriesPanel(wx.Panel, PDFPanel):
 
         More detailed checking is done in the control method.
         """
-        from diffpy.pdffit2 import is_element
         from diffpy.pdfgui.control.controlerrors import ControlValueError
+        from diffpy.pdfgui.utils import is_element
 
         base = self.textCtrlBaseElement.GetValue()
         dopant = self.textCtrlDopant.GetValue()
