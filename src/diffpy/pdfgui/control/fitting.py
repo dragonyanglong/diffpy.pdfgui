@@ -23,41 +23,20 @@ from diffpy.pdfgui.control.controlerrors import ControlError, ControlStatusError
 from diffpy.pdfgui.control.organizer import Organizer
 from diffpy.pdfgui.utils import safeCPickleDumps
 
-from diffpy.srfit.pdf import PDFContribution
-from diffpy.srfit.fitbase import Profile
-from diffpy.srreal.structureadapter import nometa
-from diffpy.srfit.fitbase import FitContribution, FitRecipe, FitResults
-from diffpy.srfit.pdf import PDFParser
-from diffpy.srfit.pdf import PDFGenerator, DebyePDFGenerator
-from diffpy.srfit.fitbase import FitRecipe, FitResults
+from diffpy.srfit.fitbase import FitContribution, FitRecipe, FitResults, Profile
+from diffpy.srfit.pdf import DebyePDFGenerator, PDFGenerator, PDFParser
 from scipy.optimize.minpack import leastsq
 
-# helper routines to deal with PDFfit2 exceptions
+# helper routines to deal with CMI engine exceptions
 
 
 def getEngineExceptions():
-    """Return a tuple of possible exceptions from
-    diffpy.pdffit2.pdffit2."""
-    from diffpy.pdffit2.pdffit2 import (
-        calculationError,
-        constraintError,
-        dataError,
-        structureError,
-        unassignedError,
-    )
-
-    engine_exceptions = (
-        dataError,
-        unassignedError,
-        constraintError,
-        structureError,
-        calculationError,
-    )
-    return engine_exceptions
+    """Return exceptions raised by the active CMI refinement backend."""
+    return (Exception,)
 
 
 def handleEngineException(error, gui=None):
-    """Common handler of PDFfit2 engine exceptions.
+    """Common handler of CMI engine exceptions.
 
     error -- instance of PDFfit2 exception
     gui   -- reference to GUI when active
@@ -79,8 +58,8 @@ def handleEngineException(error, gui=None):
 
 ##############################################################################
 class Fitting(Organizer):
-    """Fitting is the class to control a PdfFit process running locally.
-    Fitting will start a new thread to interact with the PdfFit server.
+    """Fitting controls a local CMI refinement process.
+    Fitting will start a new thread to interact with the CMI backend.
 
     rw:         fitness parameter
     tolerancy:  accuracy requirement
@@ -183,8 +162,11 @@ class Fitting(Organizer):
 
     def _release(self):
         """Release resources."""
-        if self.server:  # server has been allocated, we need free the memory
-            self.server.reset()
+        self.server = None
+        self.cmipdfgen = None
+        self.cmiprofile = None
+        self.cmicontribution = None
+        self.cmirecipe = None
 
     def _getStrId(self):
         """Make a string identifier.
@@ -344,13 +326,9 @@ class Fitting(Organizer):
                 self.__changeStatus(jobStatus=Fitting.VOID)
 
     def getServer(self):
-        """Get a PDFfit2 instance either locally or remotely."""
+        """Initialize the local CMI refinement context."""
         if self.fitStatus != Fitting.INITIALIZED:
             return
-        # create a new instance of calculation server
-        from diffpy.pdffit2 import PdfFit
-
-        self.server = PdfFit()
 
         self.cmiprofile = Profile()
 
@@ -360,125 +338,64 @@ class Fitting(Organizer):
         """Configure fitting."""
         if self.fitStatus != Fitting.CONNECTED:
             return
+        if not self.datasets:
+            raise ControlValueError("No dataset is given for fitting")
+        if not self.strucs:
+            raise ControlValueError("No structure is given for fitting")
 
         # make sure parameters are initialized
         self.updateParameters()
-
-        #long CMI part
         self.applyParameters()
 
-        if self.datasets[0].pctype == 'PC':
+        dataset = self.datasets[0]
+        if dataset.pctype == "PC":
             self.cmipdfgen = PDFGenerator("cmipdfgen")
-        elif self.datasets[0].pctype == 'DPC':
+        elif dataset.pctype == "DPC":
             self.cmipdfgen = DebyePDFGenerator("cmipdfgen")
+        else:
+            raise ControlValueError("Unknown PDF calculator type %r" % dataset.pctype)
 
         self.cmipdfgen.setStructure(self.strucs[0])
+        if dataset.stype == "N":
+            self.cmipdfgen.setScatteringType("N")
         parser = PDFParser()
-        parser.parseString(self.datasets[0].writeResampledObsStr())
+        parser.parseString(dataset.writeResampledObsStr())
         self.cmiprofile.loadParsedData(parser)
-        self.cmiprofile.setCalculationRange(xmin = self.datasets[0].fitrmin,
-                                            xmax = self.datasets[0].fitrmax,
-                                            dx = self.datasets[0].fitrstep)
+        self.cmiprofile.setCalculationRange(xmin=dataset.fitrmin, xmax=dataset.fitrmax, dx=dataset.fitrstep)
 
         self.cmicontribution = FitContribution("cmicontribution")
         self.cmicontribution.addProfileGenerator(self.cmipdfgen)
-        self.cmicontribution.setProfile(self.cmiprofile, xname ="r")
+        self.cmicontribution.setProfile(self.cmiprofile, xname="r")
         self.cmicontribution.setEquation("scale * cmipdfgen")
 
         # add qmax, qdamp, qbroad into cmipdfgen
-        self.cmipdfgen.setQmax(self.datasets[0].qmax)
-        self.cmipdfgen.qdamp.value = self.datasets[0].qdamp
-        self.cmipdfgen.qbroad.value = self.datasets[0].qbroad
+        self.cmipdfgen.setQmax(dataset.qmax)
+        self.cmipdfgen.setQmin(dataset.qmin)
+        self.cmipdfgen.qdamp.value = dataset.qdamp
+        self.cmipdfgen.qbroad.value = dataset.qbroad
 
         self.cmirecipe = FitRecipe()
         self.cmirecipe.addContribution(self.cmicontribution)
-        # self.cmirecipe.addVar(self.cmicontribution.scale, 1.0)
 
         for index, par in self.parameters.items():
-            # clean any refined value
             par.refined = None
-            # self.server.setpar(index, par.initialValue()) # info[0] = init value
             var_name = "var" + str(index)
-            print("var_name")
-            print(var_name)
-            print("par.initialValue()")
-            print(par.initialValue())
             self.cmirecipe.newVar(var_name, par.initialValue())
-            # fix if fixed.  Note: all parameters are free after self.server.reset().
-            # if par.fixed:
-            #     self.server.fixpar(index)
+            if par.fixed:
+                self.cmirecipe.fix(var_name)
 
-        # phase constrains
         for struc in self.strucs:
             struc.clearRefined()
             for key, var in struc.constraints.items():
                 self.cmiConstrain(key, var)
 
-        # data constrains
         for dataset in self.datasets:
             dataset.clearRefined()
             for key, var in dataset.constraints.items():
                 self.cmiConstrain(key, var)
-            # Removed call to pdfrange call, because data were already
-            # resampled to at fit range.
-            #
-            # Pair selection applies only to the current dataset,
-            # therefore it has to be done here.
-            # TODO the following comment lines
-            # nstrucs = len(self.strucs)
-            # for phaseidx, struc in zip(range(1, nstrucs + 1), self.strucs):
-            #     print(phaseidx)
-            #     print(struc)
-            #     struc.applyCMIPairSelection()
-            #   struc.applyPairSelection(self.server, phaseidx)
-
 
         # turn on printout fithook in each refinement step
         self.cmirecipe.fithooks[0].verbose = 3
-
-        leastsq(self.cmirecipe.residual, self.cmirecipe.values)
-        self.cmiresults = "\n=============================== CMI RESULTS ==================================\n"
-        self.cmiresults += str(FitResults(self.cmirecipe))
-        self.cmiresults += "============================ END OF CMI RESULTS ==============================\n\n"
-
-        #Long end CMI part
-
-        self.server.reset()
-        for struc in self.strucs:
-            struc.clearRefined()
-            self.server.read_struct_string(struc.initial.writeStr("pdffit"))
-            for key, var in struc.constraints.items():
-                self.server.constrain(key, var.formula)
-
-        # phase parameters configured
-
-        for dataset in self.datasets:
-            dataset.clearRefined()
-            self.server.read_data_string(
-                dataset.writeResampledObsStr(),
-                dataset.stype,
-                dataset.qmax,
-                dataset.qdamp,
-            )
-            self.server.setvar("qbroad", dataset.qbroad)
-            for key, var in dataset.constraints.items():
-                self.server.constrain(key, var.formula)
-            # Removed call to pdfrange call, because data were already
-            # resampled to at fit range.
-            #
-            # Pair selection applies only to the current dataset,
-            # therefore it has to be done here.
-            nstrucs = len(self.strucs)
-            for phaseidx, struc in zip(range(1, nstrucs + 1), self.strucs):
-                struc.applyPairSelection(self.server, phaseidx)
-
-        for index, par in self.parameters.items():
-            # clean any refined value
-            par.refined = None
-            self.server.setpar(index, par.initialValue())  # info[0] = init value
-            # fix if fixed.  Note: all parameters are free after self.server.reset().
-            if par.fixed:
-                self.server.fixpar(index)
 
         # build name dict
         self.buildNameDict()
@@ -744,50 +661,40 @@ class Fitting(Organizer):
         # assign to self
         self.dataNameDict = dataNameDict
 
-    def appendStep(self, source):
+    def appendStep(self):
         """After a refinement step is done, append all data from self to
         the historical storage, i.e., self.snapshots.
-
-        source -- where to get the fitted data, in deed it's a PdfFit2 instance
         """
         # self.itemIndex should store total number of items
         snapshot = [None] * self.itemIndex
 
         # update datasets
-        seq = 1
         for dataset in self.datasets:
             id = dataset._getStrId()
-            # set current dataset
-            source.setdata(seq)
             # use nameDict for current dataset
             nameDict = self.dataNameDict[id]
             # get values for constrained variables
             for name in dataset.constraints.keys():
-                snapshot[nameDict[name]] = source.getvar(name)
+                snapshot[nameDict[name]] = dataset.getvar(name)
 
             snapshot[nameDict["Gcalc"]] = dataset.Gcalc
             snapshot[nameDict["crw"]] = dataset.crw
-            seq += 1
 
         # update strucs
-        seq = 1
         for struc in self.strucs:
             id = struc._getStrId()
-            # set current struc
-            source.setphase(seq)
             # use nameDict for current struc
             nameDict = self.dataNameDict[id]
             # get values for constrained variables
             for name in struc.constraints.keys():
-                snapshot[nameDict[name]] = source.getvar(name)
-            seq += 1
+                snapshot[nameDict[name]] = struc.getvar(name)
 
         # update global data
         id = self._getStrId()
         nameDict = self.dataNameDict[id]
         snapshot[nameDict["rw"]] = self.rw
         for parameter in self.parameters.keys():
-            snapshot[nameDict[parameter]] = source.getpar(parameter)
+            snapshot[nameDict[parameter]] = self.parameters[parameter].refined
 
         self.snapshots.append(snapshot)
 
@@ -800,28 +707,40 @@ class Fitting(Organizer):
             # do nothing but return finished
             return True
 
-        finished = self.server.refine_step(self.tolerancy)
+        leastsq(self.cmirecipe.residual, self.cmirecipe.values)
 
-        # get fitted data
-        idataset = 1
+        profile = self.cmiprofile
+        ycalc = list(profile.ycalc)
+        yobs = list(profile.y)
+        diff = [yo - yc for yo, yc in zip(yobs, ycalc)]
+        denom = sum(yo * yo for yo in yobs) or 1.0
+        running = []
+        accum = 0.0
+        for value in diff:
+            accum += value * value
+            running.append((accum / denom) ** 0.5)
+
         for dataset in self.datasets:
-            dataset.obtainRefined(self.server, idataset)
-            idataset += 1
-
-        # get refined structure
-        istruc = 1
-        for struc in self.strucs:
-            struc.obtainRefined(self.server, istruc)
-            istruc += 1
+            dataset.rcalc = list(profile.x)
+            dataset.Gcalc = ycalc
+            dataset.dGcalc = diff
+            dataset.crw = running
+            dataset.refined["qdamp"] = self.cmipdfgen.qdamp.value
+            dataset.refined["qbroad"] = self.cmipdfgen.qbroad.value
+            dataset.refined["dscale"] = self.cmicontribution.scale.value
 
         # update parameters
         for idx, par in self.parameters.items():
-            par.refined = self.server.getpar(idx)
+            par.refined = getattr(self.cmirecipe, "var" + str(idx)).value
 
-        self.rw = self.server.getrw()
+        self.applyParameters()
+        for struc in self.strucs:
+            struc.refined = struc.initial.copy()
+
+        self.rw = running[-1] if running else 1.0
 
         self.step += 1
-        self.appendStep(self.server)
+        self.appendStep()
 
         # update plots and structure renderer
         gui = self.controlCenter.gui
@@ -829,11 +748,13 @@ class Fitting(Organizer):
             gui.postEvent(gui.OUTPUT, None)
             gui.postEvent(gui.PLOTNOW, self)
 
-        if finished:
-            self.res = "* %s\n\n" % time.ctime() + self.server.save_res_string()
-            self.__changeStatus(fitStatus=Fitting.DONE)
+        self.cmiresults = "\n=============================== CMI RESULTS ==================================\n"
+        self.cmiresults += str(FitResults(self.cmirecipe))
+        self.cmiresults += "============================ END OF CMI RESULTS ==============================\n\n"
+        self.res = "* %s\n\n%s" % (time.ctime(), self.cmiresults)
+        self.__changeStatus(fitStatus=Fitting.DONE)
 
-        return finished
+        return True
 
     def getYNames(self):
         """Get names of data item which can be plotted as y.
@@ -941,17 +862,17 @@ class Fitting(Organizer):
         if key_ref == 'pscale':
             self.cmirecipe.constrain(self.cmicontribution.scale, var_name)
         if key_ref == 'lat':
-            if key_arg == '1':
+            if key_arg == 1:
                 self.cmirecipe.constrain(lat.a, var_name)
-            if key_arg == '2':
+            if key_arg == 2:
                 self.cmirecipe.constrain(lat.b, var_name)
-            if key_arg == '3':
+            if key_arg == 3:
                 self.cmirecipe.constrain(lat.c, var_name)
-            if key_arg == '4':
+            if key_arg == 4:
                 self.cmirecipe.constrain(lat.alpha, var_name)
-            if key_arg == '5':
+            if key_arg == 5:
                 self.cmirecipe.constrain(lat.beta, var_name)
-            if key_arg == '6':
+            if key_arg == 6:
                 self.cmirecipe.constrain(lat.gamma, var_name)
 
         # delta term
