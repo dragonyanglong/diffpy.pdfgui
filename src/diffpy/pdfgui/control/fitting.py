@@ -456,7 +456,7 @@ class Fitting(Organizer):
         return
 
     def _configureBondCalculation(self, struc):
-        """Prepare server for bond angle or bond length calculation.
+        """Prepare structure for bond angle or bond length calculation.
 
         struc   -- instance of PDFStructure
 
@@ -465,11 +465,15 @@ class Fitting(Organizer):
         # struc can be handle to FitStructure.initial
         # let's make sure it is synchronized with current parameters
         self.applyParameters()
-        self.getServer()
-        self.server.reset()
-        strucstr = struc.writeStr("pdffit")
-        self.server.read_struct_string(strucstr)
         return
+
+    def _appendCMIOutput(self, text):
+        """Append text to the CMI output buffer consumed by the GUI."""
+        if self.cmiresults is None:
+            self.cmiresults = ""
+        self.cmiresults += text
+        if not self.cmiresults.endswith("\n"):
+            self.cmiresults += "\n"
 
     def outputBondAngle(self, struc, i, j, k):
         """Output bond angle defined by atoms i, j, k. The angle is
@@ -486,13 +490,17 @@ class Fitting(Organizer):
         """
         try:
             self._configureBondCalculation(struc)
-            self.server.bang(i, j, k)
-            self._release()
+            value = struc.angle(i - 1, j - 1, k - 1)
+            atoms = (struc[i - 1], struc[j - 1], struc[k - 1])
+            self._appendCMIOutput(
+                "Bond angle %s%d-%s%d-%s%d = %.6g degrees\n"
+                % (atoms[0].element, i, atoms[1].element, j, atoms[2].element, k, value)
+            )
+        except (IndexError, ValueError) as error:
+            raise ControlValueError(str(error))
         except getEngineExceptions() as error:
             gui = self.controlCenter.gui
             handleEngineException(error, gui)
-        except ValueError as error:
-            raise ControlValueError(str(error))
         return
 
     def outputBondLengthAtoms(self, struc, i, j):
@@ -509,13 +517,16 @@ class Fitting(Organizer):
         """
         try:
             self._configureBondCalculation(struc)
-            self.server.blen(i, j)
-            self._release()
+            value = struc.distance(i - 1, j - 1)
+            atoms = (struc[i - 1], struc[j - 1])
+            self._appendCMIOutput(
+                "Bond length %s%d-%s%d = %.6g A\n" % (atoms[0].element, i, atoms[1].element, j, value)
+            )
+        except (IndexError, ValueError) as error:
+            raise ControlValueError(str(error))
         except getEngineExceptions() as error:
             gui = self.controlCenter.gui
             handleEngineException(error, gui)
-        except ValueError as error:
-            raise ControlValueError(str(error))
         return
 
     def outputBondLengthTypes(self, struc, a1, a2, lb, ub):
@@ -534,13 +545,30 @@ class Fitting(Organizer):
         """
         try:
             self._configureBondCalculation(struc)
-            self.server.blen(a1, a2, lb, ub)
-            self._release()
+            a1 = a1.strip()
+            a2 = a2.strip()
+            lines = ["Bond lengths %s-%s in %.6g..%.6g A:" % (a1, a2, lb, ub)]
+            for i, atom_i in enumerate(struc):
+                if a1.upper() != "ALL" and atom_i.element != a1:
+                    continue
+                for j, atom_j in enumerate(struc):
+                    if i == j:
+                        continue
+                    if a2.upper() != "ALL" and atom_j.element != a2:
+                        continue
+                    value = struc.distance(i, j)
+                    if lb <= value <= ub:
+                        lines.append(
+                            "  %s%d-%s%d = %.6g A" % (atom_i.element, i + 1, atom_j.element, j + 1, value)
+                        )
+            if len(lines) == 1:
+                lines.append("  no matching pairs")
+            self._appendCMIOutput("\n".join(lines) + "\n")
+        except ValueError as error:
+            raise ControlValueError(str(error))
         except getEngineExceptions() as error:
             gui = self.controlCenter.gui
             handleEngineException(error, gui)
-        except ValueError as error:
-            raise ControlValueError(str(error))
         return
 
     def pause(self, bPause=None):

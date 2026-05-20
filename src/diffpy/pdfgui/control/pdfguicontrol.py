@@ -18,7 +18,6 @@ from __future__ import print_function
 import io
 import os
 import pickle
-import sys
 import threading
 import time
 from urllib.parse import quote_plus
@@ -512,22 +511,13 @@ class PDFGuiControl:
     def redirectStdout(self):
         """Redirect standard out.
 
-        This redirect engine output to StringIO if not done yet.
+        CMI output is collected directly on the active fitting object.
         """
-        from diffpy.pdffit2 import output, redirect_stdout
-
-        if output.stdout is sys.stdout:
-            redirect_stdout(io.StringIO())
         return
 
     def getEngineOutput(self):
         """Get the output from the engine."""
-        from diffpy.pdffit2 import output, redirect_stdout
-
-        txt = output.stdout.getvalue()
-        output.stdout.close()
-        redirect_stdout(io.StringIO())
-        return txt
+        return ""
 
     def getCMIOutput(self):
         """Get the output from the CMI engine."""
