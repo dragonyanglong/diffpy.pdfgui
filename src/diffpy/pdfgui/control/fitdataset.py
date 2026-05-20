@@ -22,7 +22,13 @@ import numpy
 from diffpy.pdfgui.control.controlerrors import ControlStatusError
 from diffpy.pdfgui.control.parameter import Parameter
 from diffpy.pdfgui.control.pdfdataset import PDFDataSet
-from diffpy.utils.resampler import wsinterp
+try:
+    from diffpy.utils.resampler import wsinterp
+except ImportError:
+    def wsinterp(x1, x0, y0, left=None, right=None):
+        left = y0[0] if left is None else left
+        right = y0[-1] if right is None else right
+        return numpy.interp(x1, x0, y0, left=left, right=right)
 
 
 class FitDataSet(PDFDataSet):

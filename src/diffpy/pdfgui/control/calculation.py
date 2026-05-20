@@ -203,8 +203,6 @@ class Calculation(PDFComponent):
                 g = g * struc.getvar('pscale')
             r_list.append(r)
             g_list.append(g)
-        print("len(r_list)", len(r_list))
-        print("len(g_list)", len(g_list))
 
         # get results
 
