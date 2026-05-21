@@ -121,7 +121,8 @@ class Fitting(Organizer):
         self.stopped = False
         self.paused = False
 
-        # the PDFfit2 server instance.
+        # Retained for compatibility with older callers that check the
+        # attribute; CMI fitting does not allocate an external server.
         self.server = None
 
         # the CMI server instance.
@@ -342,6 +343,8 @@ class Fitting(Organizer):
             raise ControlValueError("No dataset is given for fitting")
         if not self.strucs:
             raise ControlValueError("No structure is given for fitting")
+        if len(self.datasets) != 1 or len(self.strucs) != 1:
+            raise ControlValueError("CMI fitting currently supports one dataset and one structure")
 
         # make sure parameters are initialized
         self.updateParameters()
@@ -356,8 +359,12 @@ class Fitting(Organizer):
             raise ControlValueError("Unknown PDF calculator type %r" % dataset.pctype)
 
         self.cmipdfgen.setStructure(self.strucs[0])
-        if dataset.stype == "N":
+        if dataset.stype == "X":
+            pass
+        elif dataset.stype == "N":
             self.cmipdfgen.setScatteringType("N")
+        else:
+            raise ControlValueError("Unknown scattering type %r" % dataset.stype)
         parser = PDFParser()
         parser.parseString(dataset.writeResampledObsStr())
         self.cmiprofile.loadParsedData(parser)
@@ -418,7 +425,7 @@ class Fitting(Organizer):
         if self.fitStatus == Fitting.INITIALIZED:
             return  # already reset
 
-        # This status will mandate allocation of a new PdfFit instance
+        # This status will mandate allocation of a new CMI recipe.
         self.__changeStatus(fitStatus=Fitting.INITIALIZED)
 
     def run(self):
@@ -703,7 +710,7 @@ class Fitting(Organizer):
             nameDict = self.dataNameDict[id]
             # get values for constrained variables
             for name in dataset.constraints.keys():
-                snapshot[nameDict[name]] = dataset.getvar(name)
+                snapshot[nameDict[name]] = dataset.refined.get(name, dataset.getvar(name))
 
             snapshot[nameDict["Gcalc"]] = dataset.Gcalc
             snapshot[nameDict["crw"]] = dataset.crw
@@ -715,7 +722,10 @@ class Fitting(Organizer):
             nameDict = self.dataNameDict[id]
             # get values for constrained variables
             for name in struc.constraints.keys():
-                snapshot[nameDict[name]] = struc.getvar(name)
+                if struc.refined is None:
+                    snapshot[nameDict[name]] = struc.getvar(name)
+                else:
+                    snapshot[nameDict[name]] = struc.refined.getvar(name)
 
         # update global data
         id = self._getStrId()
@@ -725,6 +735,53 @@ class Fitting(Organizer):
             snapshot[nameDict[parameter]] = self.parameters[parameter].refined
 
         self.snapshots.append(snapshot)
+
+    def _recipeParameterValue(self, idx):
+        """Return the current numeric value of recipe parameter idx."""
+        return getattr(self.cmirecipe, "var" + str(idx)).value
+
+    def _refinedParameterValues(self):
+        """Return parameter values after the current CMI refinement step."""
+        parvalues = {}
+        for idx, par in self.parameters.items():
+            value = self._recipeParameterValue(idx)
+            par.refined = value
+            parvalues[idx] = value
+        return parvalues
+
+    def _updateDataSetFromCMI(self, dataset, parvalues):
+        """Populate dataset result arrays and refined values from srfit."""
+        profile = self.cmiprofile
+        rcalc = list(profile.x)
+        ycalc = list(profile.ycalc)
+        yobs = list(profile.y)
+        diff = [yo - yc for yo, yc in zip(yobs, ycalc)]
+        denom = sum(yo * yo for yo in yobs) or 1.0
+        running = []
+        accum = 0.0
+        for value in diff:
+            accum += value * value
+            running.append((accum / denom) ** 0.5)
+
+        dataset.rcalc = rcalc
+        dataset.Gcalc = ycalc
+        dataset.dGcalc = diff
+        dataset.crw = running
+        dataset.refined["qdamp"] = self.cmipdfgen.qdamp.value
+        dataset.refined["qbroad"] = self.cmipdfgen.qbroad.value
+        dataset.refined["dscale"] = self.cmicontribution.scale.value
+        for name, constraint in dataset.constraints.items():
+            dataset.refined[name] = constraint.evalFormula(parvalues)
+        return running[-1] if running else 1.0
+
+    def _updateStructuresFromCMI(self, parvalues):
+        """Populate refined structure copies using refined parameters."""
+        for struc in self.strucs:
+            refined = struc.initial.copy()
+            for name, constraint in struc.constraints.items():
+                refined.setvar(name, constraint.evalFormula(parvalues))
+            struc.refined = refined
+        return
 
     def refine_step(self):
         """Run a single step of the fit.
@@ -740,35 +797,9 @@ class Fitting(Organizer):
         else:
             self.cmirecipe.residual(self.cmirecipe.values)
 
-        profile = self.cmiprofile
-        ycalc = list(profile.ycalc)
-        yobs = list(profile.y)
-        diff = [yo - yc for yo, yc in zip(yobs, ycalc)]
-        denom = sum(yo * yo for yo in yobs) or 1.0
-        running = []
-        accum = 0.0
-        for value in diff:
-            accum += value * value
-            running.append((accum / denom) ** 0.5)
-
-        for dataset in self.datasets:
-            dataset.rcalc = list(profile.x)
-            dataset.Gcalc = ycalc
-            dataset.dGcalc = diff
-            dataset.crw = running
-            dataset.refined["qdamp"] = self.cmipdfgen.qdamp.value
-            dataset.refined["qbroad"] = self.cmipdfgen.qbroad.value
-            dataset.refined["dscale"] = self.cmicontribution.scale.value
-
-        # update parameters
-        for idx, par in self.parameters.items():
-            par.refined = getattr(self.cmirecipe, "var" + str(idx)).value
-
-        self.applyParameters()
-        for struc in self.strucs:
-            struc.refined = struc.initial.copy()
-
-        self.rw = running[-1] if running else 1.0
+        parvalues = self._refinedParameterValues()
+        self.rw = self._updateDataSetFromCMI(self.datasets[0], parvalues)
+        self._updateStructuresFromCMI(parvalues)
 
         self.step += 1
         self.appendStep()
@@ -886,65 +917,70 @@ class Fitting(Organizer):
         """
         key_ref, key_arg = self.__getRef(key)
         var_name = self.transVar(var.formula)
+        handled = True
 
         lat = self.cmipdfgen.phase.getLattice()
         atoms = self.cmipdfgen.phase.getScatterers()
 
         if key_ref == 'pscale':
             self.cmirecipe.constrain(self.cmicontribution.scale, var_name)
-        if key_ref == 'lat':
+        elif key_ref == 'lat':
             if key_arg == 1:
                 self.cmirecipe.constrain(lat.a, var_name)
-            if key_arg == 2:
+            elif key_arg == 2:
                 self.cmirecipe.constrain(lat.b, var_name)
-            if key_arg == 3:
+            elif key_arg == 3:
                 self.cmirecipe.constrain(lat.c, var_name)
-            if key_arg == 4:
+            elif key_arg == 4:
                 self.cmirecipe.constrain(lat.alpha, var_name)
-            if key_arg == 5:
+            elif key_arg == 5:
                 self.cmirecipe.constrain(lat.beta, var_name)
-            if key_arg == 6:
+            elif key_arg == 6:
                 self.cmirecipe.constrain(lat.gamma, var_name)
+            else:
+                handled = False
 
         # delta term
-        if key_ref == 'delta1':
+        elif key_ref == 'delta1':
             self.cmirecipe.constrain(self.cmipdfgen.delta1, var_name)
-        if key_ref == 'delta2':
+        elif key_ref == 'delta2':
             self.cmirecipe.constrain(self.cmipdfgen.delta2, var_name)
 
         # ADP
-        ## TODO key_ascii == 'u11(i)', constrain the ith atom's ADP U11.
-        if key_ref == 'u11':
+        elif key_ref == 'u11':
             self.cmirecipe.constrain(atoms[key_arg - 1].U11, var_name)
-        if key_ref == 'u22':
+        elif key_ref == 'u22':
             self.cmirecipe.constrain(atoms[key_arg - 1].U22, var_name)
-        if key_ref == 'u33':
+        elif key_ref == 'u33':
             self.cmirecipe.constrain(atoms[key_arg - 1].U33, var_name)
-        if key_ref == 'u12':
+        elif key_ref == 'u12':
             self.cmirecipe.constrain(atoms[key_arg - 1].U12, var_name)
-        if key_ref == 'u13':
+        elif key_ref == 'u13':
             self.cmirecipe.constrain(atoms[key_arg - 1].U13, var_name)
-        if key_ref == 'u23':
+        elif key_ref == 'u23':
             self.cmirecipe.constrain(atoms[key_arg - 1].U23, var_name)
 
         # atom positions
-        if key_ref == 'x':
+        elif key_ref == 'x':
             self.cmirecipe.constrain(atoms[key_arg - 1].x, var_name)
-        if key_ref == 'y':
+        elif key_ref == 'y':
             self.cmirecipe.constrain(atoms[key_arg - 1].y, var_name)
-        if key_ref == 'z':
+        elif key_ref == 'z':
             self.cmirecipe.constrain(atoms[key_arg - 1].z, var_name)
-
-        # occupancy
-        if key_ref == 'occ':
+        elif key_ref == 'occ':
             self.cmirecipe.constrain(atoms[key_arg - 1].occupancy, var_name)
 
-        # data parameters
-        if key_ref == 'qdamp':
+        elif key_ref == 'qdamp':
             self.cmirecipe.constrain(self.cmipdfgen.qdamp, var_name)
-        if key_ref == 'qbroad':
+        elif key_ref == 'qbroad':
             self.cmirecipe.constrain(self.cmipdfgen.qbroad, var_name)
-        # TODO how to deal with `dscale`. cmipdfgen don't have `dscale` parameter.
+        elif key_ref == 'dscale':
+            self.cmirecipe.constrain(self.cmicontribution.scale, var_name)
+        else:
+            handled = False
+
+        if not handled:
+            raise ControlValueError("Unsupported CMI constraint variable %r" % key)
 
         return
 
