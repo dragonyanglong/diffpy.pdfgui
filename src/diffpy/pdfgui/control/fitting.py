@@ -1000,7 +1000,7 @@ class Fitting(Organizer):
         internal variable. See the constrain method for an example.
 
         Raises:
-            pdffit2.unassignedError if variable is not yet assigned
+            ControlValueError for unsupported CMI constraint variables
             ValueError if variable index does not exist (e.g. lat(7))
         """
         var_string = _convertCallable(var_string)

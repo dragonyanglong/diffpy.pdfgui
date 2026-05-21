@@ -5,13 +5,25 @@
 
 import unittest
 
+import pytest
 from testutils import datafile
 
 from diffpy.pdfgui.control.constraint import Constraint
-from diffpy.pdfgui.control.controlerrors import ControlTypeError
+from diffpy.pdfgui.control.controlerrors import ControlStatusError, ControlTypeError
 from diffpy.pdfgui.control.fitstructure import FitStructure
 from diffpy.pdfgui.control.pdfstructure import PDFStructure
 from diffpy.structure import Structure
+
+# ----------------------------------------------------------------------------
+
+
+class RecordingCalculator:
+    def __init__(self):
+        self.masks = []
+
+    def setTypeMask(self, first, second, enabled):
+        self.masks.append((first, second, enabled))
+
 
 # ----------------------------------------------------------------------------
 
@@ -114,6 +126,35 @@ class TestFitStructure(unittest.TestCase):
         self.assertEqual("@13+3", stru.constraints["pscale"].formula)
         stru.changeParameterIndex(2, 19)
         self.assertEqual("@13+3", stru.constraints["pscale"].formula)
+        return
+
+    def test_obtainRefined_rejects_legacy_server_api(self):
+        """Check FitStructure.obtainRefined() is no longer server-backed."""
+        with pytest.raises(ControlStatusError, match="Fitting.refine_step"):
+            self.stru.obtainRefined()
+        return
+
+    def test_applyPairSelection_rejects_legacy_server_api(self):
+        """Check FitStructure.applyPairSelection() requires CMI calculators."""
+        with pytest.raises(ControlStatusError, match="applyCMIPairSelection"):
+            self.stru.applyPairSelection()
+        return
+
+    def test_applyCMIPairSelection_handles_multiple_element_pairs(self):
+        """Check FitStructure.applyCMIPairSelection() handles pair lists."""
+        stru = self.stru
+        stru.read(datafile("Ni.stru"), format="pdffit")
+        stru.selected_pairs = "Ni-Ni, all-Ni"
+        pc = RecordingCalculator()
+        stru.applyCMIPairSelection(pc)
+        self.assertEqual(
+            [
+                ("all", "all", False),
+                ("Ni", "Ni", True),
+                ("all", "Ni", True),
+            ],
+            pc.masks,
+        )
         return
 
     # tested in insertAtoms and deleteAtoms

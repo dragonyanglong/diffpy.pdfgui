@@ -21,7 +21,7 @@ import re
 import numpy
 
 from diffpy.pdfgui.control.constraint import Constraint
-from diffpy.pdfgui.control.controlerrors import ControlTypeError, ControlValueError
+from diffpy.pdfgui.control.controlerrors import ControlStatusError, ControlTypeError, ControlValueError
 from diffpy.pdfgui.control.parameter import Parameter
 from diffpy.pdfgui.control.pdfstructure import PDFStructure
 from diffpy.structure import Atom
@@ -157,17 +157,13 @@ class FitStructure(PDFStructure):
         self.refined = None
         return
 
-    def obtainRefined(self, server, iphase):
-        """Upload refined phase from PdfFit server instance.
+    def obtainRefined(self, server=None, iphase=None):
+        """Legacy hook for old server-based refinements.
 
-        server -- instance of PdfFit server
-        iphase -- index of this phase in server
+        CMI fitting populates FitStructure.refined directly from srfit in
+        Fitting.refine_step().
         """
-        server.setphase(iphase)
-        if self.refined is None:
-            self.refined = PDFStructure(self.name)
-        self.refined.readStr(server.save_struct_string(iphase), "pdffit")
-        return
+        raise ControlStatusError("CMI fitting results are populated by Fitting.refine_step()")
 
     def findParameters(self):
         """Obtain dictionary of parameters used by self.constraints. The
@@ -618,19 +614,12 @@ class FitStructure(PDFStructure):
         }
         return rv
 
-    def applyPairSelection(self, server, phaseidx):
-        """Apply pair selection for calculations of partial PDF.
+    def applyPairSelection(self, server=None, phaseidx=None):
+        """Legacy hook for old server-based partial PDF selection.
 
-        server   -- instance of PdfFit engine
-        phaseidx -- phase index in PdfFit engine starting from 1
+        Use applyCMIPairSelection() with a srreal PDF calculator.
         """
-        psf = self.getPairSelectionFlags()
-        idx = 0
-        for iflag, jflag in zip(psf["firstflags"], psf["secondflags"]):
-            idx += 1
-            server.selectAtomIndex(phaseidx, "i", idx, iflag)
-            server.selectAtomIndex(phaseidx, "j", idx, jflag)
-        return
+        raise ControlStatusError("Pair selection is applied through applyCMIPairSelection()")
 
     def applyCMIPairSelection(self, pc):
         """Apply pair selection for CMI calculations of partial PDF.
@@ -646,10 +635,10 @@ class FitStructure(PDFStructure):
         #         print("i, iflag", i, iflag)
         #         print("j, jflag", j, jflag)
         #         pc.setPairMask(i, j, (iflag and jflag))
-        #option2: mask by element type
-        firstelement = str(psf['fixed_pair_string'].split("-")[0])
-        secondelement = str(psf['fixed_pair_string'].split("-")[1])
-        pc.setTypeMask(firstelement, secondelement, True)
+        # option2: mask by element type
+        for word in re.split(r" *, *", psf["fixed_pair_string"]):
+            firstelement, secondelement = [part.strip() for part in word.split("-", 1)]
+            pc.setTypeMask(firstelement, secondelement, True)
         return
 
     def getSelectedIndices(self, s):

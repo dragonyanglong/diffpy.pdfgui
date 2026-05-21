@@ -189,21 +189,13 @@ class FitDataSet(PDFDataSet):
         self.refined = {}
         return
 
-    def obtainRefined(self, server, idataset):
-        """Upload refined datataset from PdfFit server instance.
+    def obtainRefined(self, server=None, idataset=None):
+        """Legacy hook for old server-based refinements.
 
-        server   -- instance of PdfFit server
-        idataset -- index of this dataset in server
+        CMI fitting populates FitDataSet result arrays directly from srfit in
+        Fitting.refine_step().
         """
-        server.setdata(idataset)
-        # obtain Gcalc, dGcalc and crw from the server
-        self.Gcalc = server.getpdf_fit()
-        self.dGcalc = server.getpdf_diff()
-        self.crw = server.getcrw()
-        # get variables from the server
-        for var in PDFDataSet.refinableVars:
-            self.refined[var] = server.getvar(var)
-        return
+        raise ControlStatusError("CMI fitting results are populated by Fitting.refine_step()")
 
     def read(self, filename):
         """Same as readObs()."""
@@ -611,7 +603,7 @@ class FitDataSet(PDFDataSet):
         frmin, frmax = self.fitrmin, self.fitrmax
         frstep = float(self.fitrstep)
         # new rcalc must cover the whole [fitrmin, fitrmax] interval
-        # otherwise pdffit2 would complain
+        # for compatibility with the historical fitting grid.
         robs_below = [ri for ri in self.robs if ri < frmin]
         if robs_below:
             rcalcfirst = robs_below[-1]

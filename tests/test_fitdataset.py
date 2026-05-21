@@ -18,9 +18,11 @@
 import unittest
 
 import numpy
+import pytest
 from testutils import datafile
 
 import diffpy.pdfgui.control.fitdataset as fds
+from diffpy.pdfgui.control.controlerrors import ControlStatusError
 from diffpy.pdfgui.control.fitdataset import FitDataSet
 
 # ----------------------------------------------------------------------------
@@ -69,6 +71,16 @@ class TestRoutines(unittest.TestCase):
 
 
 # End of class TestRoutines
+
+# ----------------------------------------------------------------------------
+
+
+def test_obtain_refined_rejects_legacy_server_api():
+    """Check FitDataSet.obtainRefined() is no longer server-backed."""
+    dataset = FitDataSet("data")
+    with pytest.raises(ControlStatusError, match="Fitting.refine_step"):
+        dataset.obtainRefined()
+
 
 # ----------------------------------------------------------------------------
 
