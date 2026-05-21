@@ -14,7 +14,10 @@
 ##############################################################################
 """This module contains global parameters needed by PDFgui."""
 
-from importlib.resources import files
+try:
+    from importlib.resources import files
+except ImportError:
+    from importlib_resources import files
 from pathlib import Path
 
 from diffpy.pdfgui.gui import debugoptions
@@ -28,7 +31,7 @@ configfilename = Path.home() / ".pdfgui_py3.cfg"
 # Project modification flag
 isAltered = False
 
-_mydir = Path(str(files(__name__))).resolve()
+_mydir = Path(str(files(__package__))).resolve()
 
 _upbasedir = _mydir.parents[2]
 _development_mode = _upbasedir.name == "src" and (_upbasedir.parent / "pyproject.toml").is_file()
