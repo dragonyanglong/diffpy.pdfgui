@@ -367,6 +367,7 @@ class Fitting(Organizer):
         self.cmicontribution.addProfileGenerator(self.cmipdfgen)
         self.cmicontribution.setProfile(self.cmiprofile, xname="r")
         self.cmicontribution.setEquation("scale * cmipdfgen")
+        self.cmicontribution.scale.value = dataset.dscale
 
         # add qmax, qdamp, qbroad into cmipdfgen
         self.cmipdfgen.setQmax(dataset.qmax)
@@ -394,8 +395,7 @@ class Fitting(Organizer):
             for key, var in dataset.constraints.items():
                 self.cmiConstrain(key, var)
 
-        # turn on printout fithook in each refinement step
-        self.cmirecipe.fithooks[0].verbose = 3
+        self.cmirecipe.fithooks[0].verbose = 0
 
         # build name dict
         self.buildNameDict()
@@ -735,7 +735,10 @@ class Fitting(Organizer):
             # do nothing but return finished
             return True
 
-        leastsq(self.cmirecipe.residual, self.cmirecipe.values)
+        if len(self.cmirecipe.values):
+            leastsq(self.cmirecipe.residual, self.cmirecipe.values)
+        else:
+            self.cmirecipe.residual(self.cmirecipe.values)
 
         profile = self.cmiprofile
         ycalc = list(profile.ycalc)
