@@ -36,7 +36,7 @@ class Calculation(PDFComponent):
     rstep  -- read-only r-grid step, use setRGrid() to change it
     rmax   -- read-only upper boundary of rcalc, change with setRGrid()
     rlen   -- read-only number of r points, set by setRGrid().
-              To be used in PdfFit.alloc()
+              This is retained for project compatibility.
     rcalc  -- list of r values, this is set after calculation is finished
     Gcalc  -- list of calculated G values
     stype  -- scattering type, 'X' or 'N'
@@ -143,10 +143,45 @@ class Calculation(PDFComponent):
             gui.postEvent(gui.PLOTNOW, self)
         return
 
+    def _newCalculator(self):
+        """Create and configure a srreal PDF calculator."""
+        if self.pctype == "PC":
+            pc = PDFCalculator()
+        elif self.pctype == "DPC":
+            pc = DebyePDFCalculator()
+        else:
+            raise ControlValueError("Unknown PDF calculator type %r" % self.pctype)
+
+        if self.stype == "N":
+            pc.scatteringfactortable = "neutron"
+        elif self.stype != "X":
+            raise ControlValueError("Unknown scattering type %r" % self.stype)
+
+        pc.qmax = self.qmax
+        pc.qmin = self.qmin
+        pc.qdamp = self.qdamp
+        pc.qbroad = self.qbroad
+        pc.rmin = self.rmin
+        pc.rmax = self.rmax
+        pc.rstep = self.rstep
+        pc.scale = self.dscale
+        return pc
+
+    def _configurePhaseCalculator(self, pc, struc):
+        """Apply phase-specific PDFgui options to a srreal calculator."""
+        pc.delta1 = struc.getvar("delta1")
+        pc.delta2 = struc.getvar("delta2")
+        if struc.getvar("spdiameter"):
+            pc.addEnvelope("sphericalshape")
+            pc.spdiameter = struc.getvar("spdiameter")
+        if struc.getvar("stepcut"):
+            pc.addEnvelope("stepcut")
+            pc.stepcut = struc.getvar("stepcut")
+        struc.applyCMIPairSelection(pc)
+        return pc
+
     def calculate(self):
-        """
-        Perform calculation in diffpy.srreal
-        """
+        """Perform calculation with diffpy.srreal."""
         # clean up old results
         self.rcalc = []
         self.Gcalc = []
@@ -157,23 +192,7 @@ class Calculation(PDFComponent):
         # make sure parameters are initialized
         self.owner.updateParameters()
 
-        # initialize the calculator
-        if self.pctype == 'PC': # use PDFCalculator
-            pc = PDFCalculator()
-        elif self.pctype == 'DPC': # use DebyePDFCalculator
-            pc = DebyePDFCalculator()
-        # x-ray or neutron, PC default x-ray
-        if self.stype == 'N':
-            pc.scatteringfactortable = "neutron"
-
-        pc.qmax = self.qmax
-        pc.qmin = self.qmin
-        pc.qdamp = self.qdamp
-        pc.qbroad = self.qbroad
-        pc.rmin = self.rmin
-        pc.rmax = self.rmax
-        pc.rstep = self.rstep
-        pc.scale = self.dscale
+        pc = self._newCalculator()
 
         # load structure and disable metadata using the nometa function
         # and set any calculator attributes as needed as above
@@ -183,24 +202,11 @@ class Calculation(PDFComponent):
         for struc in self.owner.strucs:
             # pc is for one calculation. the common setting
             # pc_temp is for each phase, specific setting
-            pc_temp = pc.copy()
-            pc_temp.delta1 = struc.getvar('delta1')
-            pc_temp.delta2 = struc.getvar('delta2')
-            if struc.getvar('spdiameter'):
-                pc_temp.addEnvelope('sphericalshape')
-                pc_temp.spdiameter = struc.getvar('spdiameter')
-            if struc.getvar('stepcut'):
-                pc_temp.addEnvelope('stepcut')
-                pc_temp.stepcut = struc.getvar('stepcut')
-
-
-            ##TODO: pair mask. the baseline is not correct with PDFFIT.
-            struc.applyCMIPairSelection(pc_temp)
-            # pc_temp.setTypeMask("Ni","O",True)
+            pc_temp = self._configurePhaseCalculator(pc.copy(), struc)
 
             r, g = pc_temp(nometa(struc))
-            if struc.getvar('pscale'):
-                g = g * struc.getvar('pscale')
+            if struc.getvar("pscale"):
+                g = g * struc.getvar("pscale")
             r_list.append(r)
             g_list.append(g)
 

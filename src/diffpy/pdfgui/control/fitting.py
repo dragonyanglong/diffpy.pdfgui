@@ -25,7 +25,7 @@ from diffpy.pdfgui.utils import safeCPickleDumps
 
 from diffpy.srfit.fitbase import FitContribution, FitRecipe, FitResults, Profile
 from diffpy.srfit.pdf import DebyePDFGenerator, PDFGenerator, PDFParser
-from scipy.optimize.minpack import leastsq
+from scipy.optimize import leastsq
 
 # helper routines to deal with CMI engine exceptions
 
@@ -38,7 +38,7 @@ def getEngineExceptions():
 def handleEngineException(error, gui=None):
     """Common handler of CMI engine exceptions.
 
-    error -- instance of PDFfit2 exception
+    error -- exception raised by the CMI backend
     gui   -- reference to GUI when active
     """
     errorInfo = "(%s)\n%s" % (error.__class__.__name__, str(error))

@@ -19,6 +19,7 @@ import unittest
 
 from diffpy.pdfgui.control.calculation import Calculation
 from diffpy.pdfgui.control.controlerrors import ControlValueError
+from diffpy.pdfgui.control.pdfguicontrol import PDFGuiControl
 
 
 ##############################################################################
@@ -69,6 +70,48 @@ class TestCalculation(unittest.TestCase):
         self.assertEqual(1, self.calc.rmin)
         self.assertTrue(10 < self.calc.rmax)
         self.assertEqual(0.7, self.calc.rstep)
+        return
+
+    def test_calculate_with_srreal_calculators(self):
+        """Check Calculation.calculate() uses srreal PC and DPC engines."""
+        control = PDFGuiControl()
+        fit = control.newFitting("fit")
+        control.loadStructure(fit, "tests/testdata/Ni.stru")
+        for pctype in ("PC", "DPC"):
+            calc = control.newCalculation(fit, "calc_" + pctype)
+            calc.pctype = pctype
+            calc.qmax = 20.0
+            calc.setRGrid(1.0, 0.1, 5.0)
+            calc.calculate()
+            self.assertEqual(40, len(calc.rcalc))
+            self.assertEqual(40, len(calc.Gcalc))
+            self.assertNotEqual(0.0, calc.Gcalc[0])
+        return
+
+    def test_calculate_rejects_unknown_engine_options(self):
+        """Check Calculation.calculate() rejects unsupported CMI options."""
+        control = PDFGuiControl()
+        fit = control.newFitting("fit")
+        control.loadStructure(fit, "tests/testdata/Ni.stru")
+        calc = control.newCalculation(fit, "calc_bad")
+        calc.pctype = "bad"
+        self.assertRaises(ControlValueError, calc.calculate)
+        calc.pctype = "PC"
+        calc.stype = "bad"
+        self.assertRaises(ControlValueError, calc.calculate)
+        return
+
+    def test_calculate_with_neutron_scattering(self):
+        """Check Calculation.calculate() supports neutron scattering."""
+        control = PDFGuiControl()
+        fit = control.newFitting("fit")
+        control.loadStructure(fit, "tests/testdata/Ni.stru")
+        calc = control.newCalculation(fit, "calc_n")
+        calc.stype = "N"
+        calc.qmax = 20.0
+        calc.setRGrid(1.0, 0.1, 5.0)
+        calc.calculate()
+        self.assertEqual(40, len(calc.Gcalc))
         return
 
 
