@@ -428,6 +428,20 @@ class Fitting(Organizer):
         generator.qbroad.value = dataset.qbroad
         return generator
 
+    def _configureCMIPhaseGenerator(self, generator, struc):
+        """Apply phase-specific PDFgui options to a srfit PDF generator."""
+        generator.delta1.value = struc.getvar("delta1")
+        generator.delta2.value = struc.getvar("delta2")
+        calculator = generator._calc
+        if struc.getvar("spdiameter"):
+            calculator.addEnvelope("sphericalshape")
+            calculator.spdiameter = struc.getvar("spdiameter")
+        if struc.getvar("stepcut"):
+            calculator.addEnvelope("stepcut")
+            calculator.stepcut = struc.getvar("stepcut")
+        struc.applyCMIPairSelection(calculator)
+        return
+
     def _configureCMIDataSet(self, didx, dataset):
         """Build the CMI contribution for one PDFgui dataset."""
         profile = Profile()
@@ -445,6 +459,7 @@ class Fitting(Organizer):
         for sidx, struc in enumerate(self.strucs):
             generator = self._newCMIPDFGenerator("cmipdfgen_%i_%i" % (didx, sidx), dataset)
             generator.setStructure(struc)
+            self._configureCMIPhaseGenerator(generator, struc)
             contribution.addProfileGenerator(generator)
             scale_name = "pscale_%i" % sidx
             contribution.newParameter(scale_name, struc.getvar("pscale"))

@@ -138,6 +138,39 @@ def test_dataset_constraints_map_to_all_cmi_generators_for_dataset():
         assert generator.qbroad.value == pytest.approx(0.04)
 
 
+def test_phase_options_initialize_cmi_fit_generators():
+    _, fitting, structure, _ = make_ni_fit("cmi-fit-phase-options")
+    structure.setvar("delta1", 0.2)
+    structure.setvar("delta2", 0.3)
+    structure.setvar("spdiameter", 15.0)
+    structure.setvar("stepcut", 0.7)
+
+    fitting.getServer()
+    fitting.configure()
+
+    generator = fitting._cmicontexts[0]["generators"][0]["generator"]
+    assert generator.delta1.value == pytest.approx(0.2)
+    assert generator.delta2.value == pytest.approx(0.3)
+    assert generator._calc.spdiameter == pytest.approx(15.0)
+    assert generator._calc.stepcut == pytest.approx(0.7)
+
+
+def test_pair_selection_changes_cmi_fit_generator_result():
+    _, all_fit, _, all_dataset = make_ni_fit("cmi-fit-all-pairs")
+    all_fit.getServer()
+    all_fit.configure()
+    all_fit.refine_step()
+
+    _, pair_fit, pair_structure, pair_dataset = make_ni_fit("cmi-fit-index-pair")
+    pair_structure.setSelectedPairs("1-1")
+    pair_fit.getServer()
+    pair_fit.configure()
+    pair_fit.refine_step()
+
+    assert len(pair_dataset.Gcalc) == len(all_dataset.Gcalc)
+    assert pair_dataset.Gcalc != all_dataset.Gcalc
+
+
 def test_refine_step_supports_multiple_datasets():
     control, fitting, _, first_dataset = make_ni_fit("cmi-fit-multi-dataset")
     second_dataset = control.loadDataset(fitting, datafile("Ni_2-8.chi.gr"), name="second-dataset")
