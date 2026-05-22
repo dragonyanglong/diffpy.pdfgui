@@ -1070,7 +1070,6 @@ class Fitting(Organizer):
         return str.replace("@", "var")
 
     def __getRef(self, var_string):
-        # copy from __getRef in pdffit.py from PDFfit2 package.
         # input pscale, output method_string = "pscale", arg_int = None
         # input lat(1), output method_string = "lat", arg_int = 1
         # input u11(2), output method_string = "u11", arg_int = 2

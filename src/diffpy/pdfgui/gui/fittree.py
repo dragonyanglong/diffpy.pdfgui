@@ -56,7 +56,7 @@ class FitTree(wx.TreeCtrl):
 
     Data members:
     control     --  The pdfguicontrol object that interfaces between the tree
-                    and the pdffit2 engine. The tree is a mirror of the internal
+                    and the CMI backend. The tree is a mirror of the internal
                     structure of the control.
     """
 

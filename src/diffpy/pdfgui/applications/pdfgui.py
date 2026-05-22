@@ -16,8 +16,8 @@
 PDFgui Graphical User Interface for Pair Distribution Function fitting
 Usage: pdfgui [project.dpp]
 
-PDFgui is graphical user interface to PDFfit2 - a Python library for PDF
-simulation and structure refinement.  PDFgui has many nice features such
+PDFgui is a graphical user interface for PDF simulation and structure
+refinement using the diffpy CMI backend.  PDFgui has many nice features such
 as control of multiple fits, integrated plotting, easy setup of sequential
 refinements, and saving of entire project in a single file.
 
