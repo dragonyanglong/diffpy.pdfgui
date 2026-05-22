@@ -19,10 +19,14 @@ from diffpy.structure import Structure
 
 class RecordingCalculator:
     def __init__(self):
-        self.masks = []
+        self.type_masks = []
+        self.pair_masks = []
 
     def setTypeMask(self, first, second, enabled):
-        self.masks.append((first, second, enabled))
+        self.type_masks.append((first, second, enabled))
+
+    def setPairMask(self, first, second, enabled):
+        self.pair_masks.append((first, second, enabled))
 
 
 # ----------------------------------------------------------------------------
@@ -140,20 +144,27 @@ class TestFitStructure(unittest.TestCase):
             self.stru.applyPairSelection()
         return
 
-    def test_applyCMIPairSelection_handles_multiple_element_pairs(self):
+    def test_applyCMIPairSelection_handles_pair_selection_flags(self):
         """Check FitStructure.applyCMIPairSelection() handles pair lists."""
         stru = self.stru
         stru.read(datafile("Ni.stru"), format="pdffit")
-        stru.selected_pairs = "Ni-Ni, all-Ni"
+        stru.selected_pairs = "1:2-3:4"
         pc = RecordingCalculator()
         stru.applyCMIPairSelection(pc)
         self.assertEqual(
             [
                 ("all", "all", False),
-                ("Ni", "Ni", True),
-                ("all", "Ni", True),
             ],
-            pc.masks,
+            pc.type_masks,
+        )
+        self.assertEqual(
+            [
+                (0, 2, True),
+                (0, 3, True),
+                (1, 2, True),
+                (1, 3, True),
+            ],
+            pc.pair_masks,
         )
         return
 

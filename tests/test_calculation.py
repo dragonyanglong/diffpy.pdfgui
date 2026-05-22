@@ -128,6 +128,20 @@ class TestCalculation(unittest.TestCase):
         self.assertEqual([0.0] * 40, calc.Gcalc)
         return
 
+    def test_calculate_supports_index_pair_selection(self):
+        """Check Calculation.calculate() supports CMI atom index masks."""
+        control = PDFGuiControl()
+        fit = control.newFitting("fit")
+        struc = control.loadStructure(fit, "tests/testdata/Ni.stru")
+        calc = control.newCalculation(fit, "calc_index_pair")
+        calc.qmax = 20.0
+        calc.setRGrid(1.0, 0.1, 5.0)
+        struc.setSelectedPairs("1-1")
+        calc.calculate()
+        self.assertEqual(40, len(calc.Gcalc))
+        self.assertNotEqual([0.0] * 40, calc.Gcalc)
+        return
+
 
 #   def test_start(self):
 #       """check Calculation.start()

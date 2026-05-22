@@ -627,18 +627,13 @@ class FitStructure(PDFStructure):
         pc   -- instance of CMI PDFCalculator engine
         """
         psf = self.getPairSelectionFlags()
-        # to begin masking, first remove ALL
         pc.setTypeMask("all", "all", False)
-        #option1: mask by site index. has problem
-        # for i, iflag in enumerate(psf['firstflags']):
-        #     for j, jflag in enumerate(psf['secondflags']):
-        #         print("i, iflag", i, iflag)
-        #         print("j, jflag", j, jflag)
-        #         pc.setPairMask(i, j, (iflag and jflag))
-        # option2: mask by element type
-        for word in re.split(r" *, *", psf["fixed_pair_string"]):
-            firstelement, secondelement = [part.strip() for part in word.split("-", 1)]
-            pc.setTypeMask(firstelement, secondelement, True)
+        for i, iflag in enumerate(psf["firstflags"]):
+            if not iflag:
+                continue
+            for j, jflag in enumerate(psf["secondflags"]):
+                if jflag:
+                    pc.setPairMask(i, j, True)
         return
 
     def getSelectedIndices(self, s):
