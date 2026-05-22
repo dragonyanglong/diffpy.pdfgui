@@ -19,6 +19,15 @@ def make_ni_fit(name="fit"):
     return control, fitting, structure, dataset
 
 
+def configure_with_parameter_values(fitting, values):
+    fitting.updateParameters()
+    for idx, value in values.items():
+        fitting.parameters[idx].setInitial(value)
+    fitting.getServer()
+    fitting.configure()
+    fitting.cmirecipe.residual(fitting.cmirecipe.values)
+
+
 def test_refine_step_populates_cmi_results_and_curves():
     _, fitting, structure, dataset = make_ni_fit("cmi-fit-results")
     structure.constraints["lat(1)"] = Constraint("@1")
@@ -41,6 +50,92 @@ def test_refine_step_populates_cmi_results_and_curves():
     assert structure.refined.lattice.a == pytest.approx(fitting.parameters[1].refined)
     assert "CMI RESULTS" in fitting.cmiresults
     assert fitting.snapshots
+
+
+def test_structure_constraints_map_to_all_cmi_phase_generators():
+    control, fitting, structure, _ = make_ni_fit("cmi-fit-structure-map")
+    control.loadDataset(fitting, datafile("Ni_2-8.chi.gr"), name="second-dataset")
+    constraints = {
+        "pscale": 1,
+        "lat(1)": 2,
+        "delta1": 3,
+        "delta2": 4,
+        "x(1)": 5,
+        "y(1)": 6,
+        "z(1)": 7,
+        "u11(1)": 8,
+        "u22(1)": 9,
+        "u33(1)": 10,
+        "u12(1)": 11,
+        "u13(1)": 12,
+        "u23(1)": 13,
+        "occ(1)": 14,
+    }
+    for name, idx in constraints.items():
+        structure.constraints[name] = Constraint("@%i" % idx)
+    configure_with_parameter_values(
+        fitting,
+        {
+            1: 0.4,
+            2: 3.6,
+            3: 0.1,
+            4: 0.2,
+            5: 0.11,
+            6: 0.12,
+            7: 0.13,
+            8: 0.01,
+            9: 0.02,
+            10: 0.03,
+            11: 0.004,
+            12: 0.005,
+            13: 0.006,
+            14: 0.9,
+        },
+    )
+
+    for context in fitting._cmicontexts:
+        generator_context = context["generators"][0]
+        generator = generator_context["generator"]
+        lattice = generator.phase.getLattice()
+        atom = generator.phase.getScatterers()[0]
+        assert generator_context["phase_scale"].value == pytest.approx(0.4)
+        assert lattice.a.value == pytest.approx(3.6)
+        assert generator.delta1.value == pytest.approx(0.1)
+        assert generator.delta2.value == pytest.approx(0.2)
+        assert atom.x.value == pytest.approx(0.11)
+        assert atom.y.value == pytest.approx(0.12)
+        assert atom.z.value == pytest.approx(0.13)
+        assert atom.U11.value == pytest.approx(0.01)
+        assert atom.U22.value == pytest.approx(0.02)
+        assert atom.U33.value == pytest.approx(0.03)
+        assert atom.U12.value == pytest.approx(0.004)
+        assert atom.U13.value == pytest.approx(0.005)
+        assert atom.U23.value == pytest.approx(0.006)
+        assert atom.occupancy.value == pytest.approx(0.9)
+
+
+def test_dataset_constraints_map_to_all_cmi_generators_for_dataset():
+    control, fitting, _, first_dataset = make_ni_fit("cmi-fit-dataset-map")
+    control.loadStructure(fitting, datafile("Ni.stru"), name="second-structure")
+    second_dataset = control.loadDataset(fitting, datafile("Ni_2-8.chi.gr"), name="second-dataset")
+    first_dataset.constraints["qdamp"] = Constraint("@1")
+    first_dataset.constraints["qbroad"] = Constraint("@2")
+    first_dataset.constraints["dscale"] = Constraint("@3")
+    second_dataset.qdamp = 0.03
+    second_dataset.qbroad = 0.04
+
+    configure_with_parameter_values(fitting, {1: 0.011, 2: 0.022, 3: 0.333})
+
+    first_context, second_context = fitting._cmicontexts
+    assert first_context["contribution"].scale.value == pytest.approx(0.333)
+    for generator_context in first_context["generators"]:
+        generator = generator_context["generator"]
+        assert generator.qdamp.value == pytest.approx(0.011)
+        assert generator.qbroad.value == pytest.approx(0.022)
+    for generator_context in second_context["generators"]:
+        generator = generator_context["generator"]
+        assert generator.qdamp.value == pytest.approx(0.03)
+        assert generator.qbroad.value == pytest.approx(0.04)
 
 
 def test_refine_step_supports_multiple_datasets():
