@@ -152,7 +152,7 @@ class MainFrame(wx.Frame):
                     setMode method. See the MODES section above.
     name        --  The name of the program as defined in pdfguiglobals.
     control     --  The pdfguicontrol object needed for interfacing with the
-                    engine pdffit2 code.
+                    CMI backend.
     isAltered   --  A Boolean flag that indicates when the program has been
                     altered. This should be changed with the method needsSave so
                     that the save menu item and toolbar button can be updated
@@ -2641,13 +2641,9 @@ class MainFrame(wx.Frame):
 
     def updateOutput(self):
         """Update text in outputPanel with text in stdout."""
-        # self.outputPanel.updateText(self.control.getEngineOutput())
-        #long
-        # TODO: append CMI result after pdffit result
         if self.control.getCMIOutput():
             self.outputPanel.updateText(self.control.getCMIOutput())
-            self.control.resetCMIOutput() #only output cmi results once
-        #end long
+            self.control.resetCMIOutput()
         return
 
 
