@@ -43,13 +43,38 @@ def test_refine_step_populates_cmi_results_and_curves():
     assert fitting.snapshots
 
 
-def test_configure_rejects_unsupported_multi_dataset_phase_until_mapped():
-    control, fitting, _, _ = make_ni_fit("cmi-fit-single-scope")
-    control.loadDataset(fitting, datafile("Ni_2-8.chi.gr"), name="second-dataset")
+def test_refine_step_supports_multiple_datasets():
+    control, fitting, _, first_dataset = make_ni_fit("cmi-fit-multi-dataset")
+    second_dataset = control.loadDataset(fitting, datafile("Ni_2-8.chi.gr"), name="second-dataset")
+    second_dataset.constraints["dscale"] = Constraint("@1")
 
     fitting.getServer()
-    with pytest.raises(ControlValueError, match="one dataset and one structure"):
-        fitting.configure()
+    fitting.configure()
+    assert len(fitting._cmicontexts) == 2
+    assert fitting.refine_step() is True
+
+    assert len(first_dataset.Gcalc) == len(first_dataset.crw)
+    assert len(second_dataset.Gcalc) == len(second_dataset.crw)
+    assert second_dataset.refined["dscale"] == pytest.approx(fitting.parameters[1].refined)
+    assert fitting.rw > 0.0
+    assert fitting.snapshots[-1][fitting.dataNameDict[second_dataset._getStrId()]["Gcalc"]]
+
+
+def test_refine_step_supports_multiple_phases():
+    control, fitting, first_structure, dataset = make_ni_fit("cmi-fit-multi-phase")
+    second_structure = control.loadStructure(fitting, datafile("Ni.stru"), name="Ni-second")
+    first_structure.constraints["pscale"] = Constraint("@1")
+    second_structure.constraints["pscale"] = Constraint("@2")
+
+    fitting.getServer()
+    fitting.configure()
+    assert len(fitting._cmicontexts) == 1
+    assert len(fitting._cmicontexts[0]["generators"]) == 2
+    assert fitting.refine_step() is True
+
+    assert len(dataset.Gcalc) == len(dataset.crw)
+    assert first_structure.refined.getvar("pscale") == pytest.approx(fitting.parameters[1].refined)
+    assert second_structure.refined.getvar("pscale") == pytest.approx(fitting.parameters[2].refined)
 
 
 def test_configure_rejects_unknown_scattering_type():
