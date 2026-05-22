@@ -171,6 +171,31 @@ def test_pair_selection_changes_cmi_fit_generator_result():
     assert pair_dataset.Gcalc != all_dataset.Gcalc
 
 
+def test_cmi_refinement_results_survive_project_save_load(tmp_path):
+    control, fitting, structure, dataset = make_ni_fit("cmi-fit-save-load")
+    structure.constraints["lat(1)"] = Constraint("@1")
+    fitting.getServer()
+    fitting.configure()
+    fitting.refine_step()
+    project_path = tmp_path / "cmi-results.ddp"
+
+    control.save(str(project_path))
+    loaded_control = PDFGuiControl()
+    loaded_control.load(str(project_path))
+
+    loaded_fit = loaded_control.fits[-1]
+    loaded_structure = loaded_fit.strucs[0]
+    loaded_dataset = loaded_fit.datasets[0]
+    assert loaded_fit.name == fitting.name
+    assert loaded_fit.rw == pytest.approx(fitting.rw)
+    assert len(loaded_fit.snapshots) == 1
+    assert loaded_dataset.refined["qdamp"] == pytest.approx(dataset.refined["qdamp"])
+    assert loaded_dataset.refined["qbroad"] == pytest.approx(dataset.refined["qbroad"])
+    assert loaded_dataset.refined["dscale"] == pytest.approx(dataset.refined["dscale"])
+    assert len(loaded_dataset.Gcalc) == len(dataset.Gcalc)
+    assert loaded_structure.refined.lattice.a == pytest.approx(structure.refined.lattice.a)
+
+
 def test_refine_step_supports_multiple_datasets():
     control, fitting, _, first_dataset = make_ni_fit("cmi-fit-multi-dataset")
     second_dataset = control.loadDataset(fitting, datafile("Ni_2-8.chi.gr"), name="second-dataset")

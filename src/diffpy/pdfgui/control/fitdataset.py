@@ -476,6 +476,7 @@ class FitDataSet(PDFDataSet):
 
         # data from calculation
         content = pickle.loads(z.read(subpath + "calc"), encoding="latin1")
+        has_saved_calculation = bool(content.get("rcalc")) and bool(content.get("Gcalc"))
         for item in FitDataSet.persistentItems:
             # skip items which are not in the project file
             if item not in content:
@@ -488,6 +489,8 @@ class FitDataSet(PDFDataSet):
             else:
                 setattr(self, item, content[item])
         self._updateRcalcRange()
+        if has_saved_calculation:
+            self._rcalc_changed = False
 
         # constraints
         if "constraints" in rootDict:
