@@ -43,6 +43,7 @@ def test_refine_step_populates_cmi_results_and_curves():
     assert fitting.rw == pytest.approx(dataset.crw[-1])
     assert len(dataset.rcalc) == len(dataset.Gcalc) == len(dataset.dGcalc) == len(dataset.crw)
     assert len(dataset.Gdiff) == len(dataset.Gcalc)
+    assert dataset.Gdiff == dataset.dGcalc
     assert dataset.refined["qdamp"] == pytest.approx(fitting.cmipdfgen.qdamp.value)
     assert dataset.refined["qbroad"] == pytest.approx(fitting.cmipdfgen.qbroad.value)
     assert dataset.refined["dscale"] == pytest.approx(fitting.parameters[2].refined)
@@ -269,9 +270,9 @@ def test_multi_dataset_rw_uses_all_dataset_residuals():
 
     residual = 0.0
     normalizer = 0.0
-    for context, dataset in zip(fitting._cmicontexts, (first_dataset, second_dataset)):
+    for dataset in (first_dataset, second_dataset):
         residual += sum(value * value for value in dataset.dGcalc)
-        normalizer += sum(value * value for value in context["profile"].y)
+        normalizer += sum(value * value for value in dataset.Gtrunc)
     assert fitting.rw == pytest.approx((residual / normalizer) ** 0.5)
 
 

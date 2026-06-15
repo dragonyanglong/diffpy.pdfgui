@@ -819,6 +819,8 @@ class Fitting(Organizer):
         dataset.rcalc = rcalc
         dataset.Gcalc = ycalc
         dataset.dGcalc = diff
+        dataset.Gtrunc = yobs
+        dataset.dGtrunc = list(profile.dy)
         dataset.crw = running
         first_generator = context["generators"][0]["generator"]
         dataset.refined["qdamp"] = first_generator.qdamp.value
