@@ -258,6 +258,23 @@ def test_refine_step_supports_multiple_datasets():
     assert fitting.snapshots[-1][fitting.dataNameDict[second_dataset._getStrId()]["Gcalc"]]
 
 
+def test_multi_dataset_rw_uses_all_dataset_residuals():
+    control, fitting, _, first_dataset = make_ni_fit("cmi-fit-multi-rw")
+    second_dataset = control.loadDataset(fitting, datafile("Ni_2-8.chi.gr"), name="second-dataset")
+    second_dataset.dscale = 0.5
+
+    fitting.getServer()
+    fitting.configure()
+    fitting.refine_step()
+
+    residual = 0.0
+    normalizer = 0.0
+    for context, dataset in zip(fitting._cmicontexts, (first_dataset, second_dataset)):
+        residual += sum(value * value for value in dataset.dGcalc)
+        normalizer += sum(value * value for value in context["profile"].y)
+    assert fitting.rw == pytest.approx((residual / normalizer) ** 0.5)
+
+
 def test_refine_step_supports_multiple_phases():
     control, fitting, first_structure, dataset = make_ni_fit("cmi-fit-multi-phase")
     second_structure = control.loadStructure(fitting, datafile("Ni.stru"), name="Ni-second")
@@ -273,6 +290,23 @@ def test_refine_step_supports_multiple_phases():
     assert len(dataset.Gcalc) == len(dataset.crw)
     assert first_structure.refined.getvar("pscale") == pytest.approx(fitting.parameters[1].refined)
     assert second_structure.refined.getvar("pscale") == pytest.approx(fitting.parameters[2].refined)
+
+
+def test_snapshot_getdata_returns_cmi_refinement_values():
+    _, fitting, structure, dataset = make_ni_fit("cmi-fit-snapshots")
+    structure.constraints["lat(1)"] = Constraint("@1")
+    dataset.constraints["dscale"] = Constraint("@2")
+
+    fitting.getServer()
+    fitting.configure()
+    fitting.refine_step()
+
+    assert dataset.getData("Gcalc") == dataset.Gcalc
+    assert dataset.getData("crw") == dataset.crw
+    assert dataset.getData("dscale") == pytest.approx(dataset.refined["dscale"])
+    assert structure.getData("lat(1)") == pytest.approx(structure.refined.lattice.a)
+    assert fitting.getData("rw") == pytest.approx(fitting.rw)
+    assert fitting.getData(1) == pytest.approx(fitting.parameters[1].refined)
 
 
 def test_configure_rejects_unknown_scattering_type():
