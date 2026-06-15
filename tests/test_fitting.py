@@ -52,6 +52,51 @@ def test_refine_step_populates_cmi_results_and_curves():
     assert fitting.snapshots
 
 
+def test_refine_step_honors_fixed_parameters():
+    _, fitting, structure, _ = make_ni_fit("cmi-fit-fixed")
+    structure.constraints["lat(1)"] = Constraint("@1")
+    fitting.updateParameters()
+    fitting.parameters[1].setInitial(3.7)
+    fitting.parameters[1].fixed = True
+
+    fitting.getServer()
+    fitting.configure()
+    assert fitting.refine_step() is True
+
+    assert fitting.parameters[1].refined == pytest.approx(3.7)
+    assert structure.refined.lattice.a == pytest.approx(3.7)
+
+
+def test_refine_step_supports_dpc_and_neutron_generators():
+    _, fitting, _, dataset = make_ni_fit("cmi-fit-dpc-neutron")
+    dataset.pctype = "DPC"
+    dataset.stype = "N"
+
+    fitting.getServer()
+    fitting.configure()
+    assert fitting.cmipdfgen.name == "cmipdfgen_0_0"
+    assert fitting.refine_step() is True
+
+    assert len(dataset.Gcalc) == len(dataset.crw)
+    assert dataset.refined["qdamp"] == pytest.approx(fitting.cmipdfgen.qdamp.value)
+
+
+def test_refined_dataset_writes_cmi_fit_data():
+    _, fitting, _, dataset = make_ni_fit("cmi-fit-writecalc")
+    fitting.getServer()
+    fitting.configure()
+    fitting.refine_step()
+
+    text = dataset.writeCalcStr()
+
+    assert "##### PDFgui fit" in text
+    assert "qdamp=" in text
+    assert "qbroad=" in text
+    assert "dscale=" in text
+    data_lines = [line for line in text.splitlines() if line and line[0].isdigit()]
+    assert len(data_lines) == len(dataset.rcalc)
+
+
 def test_structure_constraints_map_to_all_cmi_phase_generators():
     control, fitting, structure, _ = make_ni_fit("cmi-fit-structure-map")
     control.loadDataset(fitting, datafile("Ni_2-8.chi.gr"), name="second-dataset")

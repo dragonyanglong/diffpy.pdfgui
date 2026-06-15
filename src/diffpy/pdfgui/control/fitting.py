@@ -839,6 +839,17 @@ class Fitting(Organizer):
             struc.refined = refined
         return
 
+    def _formatCMIResults(self):
+        """Return a printable CMI fit summary."""
+        try:
+            return str(FitResults(self.cmirecipe))
+        except (IndexError, ValueError):
+            lines = ["FitResults summary unavailable for this CMI recipe.", "Refined parameters:"]
+            for idx in sorted(self.parameters):
+                par = self.parameters[idx]
+                lines.append("  %s = %s" % (idx, par.refined))
+            return "\n".join(lines) + "\n"
+
     def refine_step(self):
         """Run a single step of the fit.
 
@@ -873,7 +884,7 @@ class Fitting(Organizer):
             gui.postEvent(gui.PLOTNOW, self)
 
         self.cmiresults = "\n=============================== CMI RESULTS ==================================\n"
-        self.cmiresults += str(FitResults(self.cmirecipe))
+        self.cmiresults += self._formatCMIResults()
         self.cmiresults += "============================ END OF CMI RESULTS ==============================\n\n"
         self.res = "* %s\n\n%s" % (time.ctime(), self.cmiresults)
         self.__changeStatus(fitStatus=Fitting.DONE)
