@@ -362,7 +362,7 @@ class MainFrame(wx.Frame):
             self.outputPanel,
             wx.aui.AuiPaneInfo()
             .Name("outputPanel")
-            .Caption("DiffPy-CMI Output")
+            .Caption("PDFfit2 Output")
             .Bottom()
             .TopDockable()
             .BottomDockable()
