@@ -18,7 +18,8 @@
 
 import wx
 
-from diffpy.pdfgui.gui import wxcompat  # noqa: F401
+if wx.Platform == "__WXMAC__":
+    wx.SystemOptions.SetOption("mac.toolbar.no-native", 1)
 
 
 class PDFGuiApp(wx.App):
