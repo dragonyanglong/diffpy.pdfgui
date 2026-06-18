@@ -33,6 +33,7 @@ def _expand_tooltip_aliases(ttps):
 datasetconfigurepanel = {
     #    'panelNameLabel'      : '', # StaticText "Data Set Configuration"
     "radioBoxStype": "Radiation type",  # RadioBox "Scatterer Type", choices=["Neutron", "X-ray"]
+    "radioBoxPctype": "PDF calculator type",  # RadioBox "Calculator Type", choices=["PDF", "DebyePDF"]
     "radioBoxSampling": "Fit sampling type",  # RadioBox "Scatterer Type", choices=["Default", "Nyquist", "Custom"]
     #    'labelDataRange'      : '', # StaticText "Data Range"
     "textCtrlDataFrom": "Data r_min",  # TextCtrl

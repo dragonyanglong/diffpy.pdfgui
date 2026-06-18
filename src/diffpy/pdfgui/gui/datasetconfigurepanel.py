@@ -66,6 +66,18 @@ class DataSetConfigurePanel(wx.Panel, PDFPanel):
         self.radioBoxStype.SetSelection(0)
         outerSizer.Add(self.radioBoxStype, 0, wx.ALL, 5)
 
+        self.radioBoxPctype = wx.RadioBox(
+            self,
+            wx.ID_ANY,
+            "Calculator Type",
+            choices=["PDF", "DebyePDF"],
+            majorDimension=2,
+            style=wx.RA_SPECIFY_COLS,
+        )
+        self.radioBoxPctype.SetMinSize((330, 43))
+        self.radioBoxPctype.SetSelection(0)
+        outerSizer.Add(self.radioBoxPctype, 0, wx.ALL, 5)
+
         self.radioBoxSampling = wx.RadioBox(
             self,
             wx.ID_ANY,
@@ -210,6 +222,7 @@ class DataSetConfigurePanel(wx.Panel, PDFPanel):
         self.Layout()
 
         self.Bind(wx.EVT_RADIOBOX, self.onStype, self.radioBoxStype)
+        self.Bind(wx.EVT_RADIOBOX, self.onPctype, self.radioBoxPctype)
         self.Bind(wx.EVT_RADIOBOX, self.onSampling, self.radioBoxSampling)
         # end wxGlade
         self.__customProperties()
@@ -221,6 +234,7 @@ class DataSetConfigurePanel(wx.Panel, PDFPanel):
         self.configuration = None
         self.constraints = {}
         self.stypeMap = {0: "N", 1: "X"}
+        self.pctypeMap = {0: "PC", 1: "DPC"}
         self.metaNames = ["doping", "temperature"]
         self.constrainables = ["dscale", "qdamp", "qbroad"]
         self.sampList = ["data", "Nyquist", "custom"]
@@ -280,6 +294,7 @@ class DataSetConfigurePanel(wx.Panel, PDFPanel):
 
         The values come from the configuration member dictionary.
         stype           --  'N' or 'X'
+        pctype          --  'PC' or 'DPC'
         dscale          --  float
         qmax            --  float
         qdamp           --  float
@@ -302,6 +317,16 @@ class DataSetConfigurePanel(wx.Panel, PDFPanel):
         else:
             self.configuration.stype = "N"
             self.radioBoxStype.SetSelection(0)
+
+        pctype = self.configuration.pctype
+
+        if pctype == "PC":
+            self.radioBoxPctype.SetSelection(0)
+        elif pctype == "DPC":
+            self.radioBoxPctype.SetSelection(1)
+        else:
+            self.configuration.pctype = "PC"
+            self.radioBoxPctype.SetSelection(0)
 
         # iterate over all configurable items
         for key, value in self.ctrlMap.items():
@@ -389,6 +414,13 @@ class DataSetConfigurePanel(wx.Panel, PDFPanel):
         """Record the user's selection for stype."""
         value = event.GetInt()
         self.configuration.stype = self.stypeMap[value]
+        self.mainFrame.needsSave()
+        return
+
+    def onPctype(self, event):
+        """Record the user's selection for pctype."""
+        value = event.GetInt()
+        self.configuration.pctype = self.pctypeMap[value]
         self.mainFrame.needsSave()
         return
 

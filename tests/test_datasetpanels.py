@@ -64,6 +64,15 @@ class TestDataSetPanel(GUITestCase):
         self.pconfigure.ProcessEvent(e)
         return
 
+    def _selectcalculator(self, selection):
+        "select specified item in calculator type radio box"
+        rbxid = self.pconfigure.radioBoxPctype.Id
+        self.pconfigure.radioBoxPctype.SetSelection(selection)
+        e = wx.CommandEvent(wx.EVT_RADIOBOX.typeId, rbxid)
+        e.SetInt(selection)
+        self.pconfigure.ProcessEvent(e)
+        return
+
     def test_refreshSelectedPage(self):
         "check DataSetPanel.refreshSelectedPage method"
         # cover all if branches in refreshSelectedPage
@@ -93,6 +102,16 @@ class TestDataSetPanel(GUITestCase):
         e = wx.FocusEvent(wx.EVT_KILL_FOCUS.typeId, panel.textCtrlQmax.Id)
         panel.textCtrlQmax.ProcessEvent(e)
         self.assertEqual(27, panel.configuration.qmax)
+        return
+
+    def test_onPctype(self):
+        "check DataSetConfigurePanel.onPctype method"
+        self._selectpage(0)
+        panel = self.pconfigure
+        self._selectcalculator(1)
+        self.assertEqual("DPC", panel.configuration.pctype)
+        self._selectcalculator(0)
+        self.assertEqual("PC", panel.configuration.pctype)
         return
 
     def test_setConstraintsData(self):
