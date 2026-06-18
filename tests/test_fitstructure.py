@@ -45,6 +45,29 @@ class TestFitStructure(unittest.TestCase):
         stru = self.stru
         self.assertEqual("noname", stru.name)
         self.assertEqual("all-all", stru.selected_pairs)
+        self.assertFalse(stru.hasCartesianCoordinates())
+        return
+
+    def test_read_xyz_uses_cartesian_coordinates(self):
+        """Check xyz files are marked as Cartesian-only structures."""
+        stru = self.stru
+        stru.read(datafile("CdSe.xyz"))
+        self.assertTrue(stru.hasCartesianCoordinates())
+        self.assertEqual((1.0, 1.0, 1.0, 90.0, 90.0, 90.0), stru.lattice.abcABG())
+        self.assertEqual("Cd", stru[0].element)
+        self.assertEqual([0.0, 3.0385, 3.0385], list(stru[0].xyz))
+        self.assertEqual("Se", stru[1].element)
+        self.assertEqual([1.51925, 4.55775, 4.55775], list(stru[1].xyz))
+        return
+
+    def test_copy_preserves_xyz_cartesian_marker(self):
+        """Check FitStructure.copy keeps xyz coordinate semantics."""
+        stru = self.stru
+        stru.read(datafile("CdSe.xyz"))
+        copystru = stru.copy()
+        self.assertTrue(copystru.hasCartesianCoordinates())
+        self.assertEqual((1.0, 1.0, 1.0, 90.0, 90.0, 90.0), copystru.lattice.abcABG())
+        self.assertEqual([0.0, 3.0385, 3.0385], list(copystru[0].xyz))
         return
 
     #   def test__update_custom_spacegroup(self):

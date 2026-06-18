@@ -184,6 +184,8 @@ class PDFGuiControl:
         return: Calculation reference
         """
         calculation = Calculation(name)
+        if any(struc.hasCartesianCoordinates() for struc in targetID.strucs):
+            calculation.pctype = "DPC"
         targetID.add(calculation, position)
 
         return calculation

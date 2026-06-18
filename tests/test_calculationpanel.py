@@ -65,6 +65,26 @@ class TestCalculationPanel(GUITestCase):
         self.assertEqual("PC", self.panel.calculation.pctype)
         return
 
+    def test_xyz_calculation_defaults_to_debye_but_allows_pdf(self):
+        "check xyz calculation default and calculator type radio behavior"
+        tree = self.frame.treeCtrlMain
+        fit = tree.AddFit("XYZ Fit")
+        tree.AddPhase(fit, "CdSe.xyz", filename=datafile("CdSe.xyz"))
+        calc = tree.AddCalc(fit, "Calculation 1")
+        tree.UnselectAll()
+        self.frame.makeTreeSelection(calc)
+        panel = self.frame.rightPanel
+
+        self.assertEqual("DPC", panel.calculation.pctype)
+        self.assertEqual(1, panel.radioBoxPctype.GetSelection())
+        rbxid = panel.radioBoxPctype.Id
+        panel.radioBoxPctype.SetSelection(0)
+        e = wx.CommandEvent(wx.EVT_RADIOBOX.typeId, rbxid)
+        e.SetInt(0)
+        panel.ProcessEvent(e)
+        self.assertEqual("PC", panel.calculation.pctype)
+        return
+
 
 if __name__ == "__main__":
     unittest.main()

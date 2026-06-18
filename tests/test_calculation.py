@@ -88,6 +88,20 @@ class TestCalculation(unittest.TestCase):
             self.assertNotEqual(0.0, calc.Gcalc[0])
         return
 
+    def test_xyz_structure_defaults_to_debye_calculation(self):
+        """Check xyz structures default new calculations to DebyePDF."""
+        control = PDFGuiControl()
+        fit = control.newFitting("fit")
+        struc = control.loadStructure(fit, "tests/testdata/CdSe.xyz")
+        self.assertTrue(struc.hasCartesianCoordinates())
+        calc = control.newCalculation(fit, "calc_xyz")
+        self.assertEqual("DPC", calc.pctype)
+        calc.setRGrid(1.0, 0.1, 5.0)
+        calc.calculate()
+        self.assertEqual(40, len(calc.rcalc))
+        self.assertEqual(40, len(calc.Gcalc))
+        return
+
     def test_calculate_rejects_unknown_engine_options(self):
         """Check Calculation.calculate() rejects unsupported CMI options."""
         control = PDFGuiControl()

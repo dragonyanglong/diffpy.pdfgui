@@ -61,6 +61,36 @@ class TestPhaseConfigurePanel(GUITestCase):
         self.assertEqual("@1", tooltiptext(panel.textCtrlA))
         return
 
+    def test_xyz_phase_lattice_is_read_only(self):
+        "check xyz phase lattice controls and Cartesian coordinates"
+        tree = self.frame.treeCtrlMain
+        fit = tree.AddFit("XYZ Fit")
+        phase = tree.AddPhase(fit, "CdSe.xyz", filename=datafile("CdSe.xyz"))
+        tree.UnselectAll()
+        self.frame.makeTreeSelection(phase)
+        panel = self.frame.rightPanel.notebook_phase.GetPage(0)
+
+        self.assertTrue(panel.structure.hasCartesianCoordinates())
+        self.assertEqual("1.0", panel.textCtrlA.GetValue())
+        self.assertEqual("1.0", panel.textCtrlB.GetValue())
+        self.assertEqual("1.0", panel.textCtrlC.GetValue())
+        self.assertEqual("90.0", panel.textCtrlAlpha.GetValue())
+        self.assertEqual("90.0", panel.textCtrlBeta.GetValue())
+        self.assertEqual("90.0", panel.textCtrlGamma.GetValue())
+        for textctrl in (
+            panel.textCtrlA,
+            panel.textCtrlB,
+            panel.textCtrlC,
+            panel.textCtrlAlpha,
+            panel.textCtrlBeta,
+            panel.textCtrlGamma,
+        ):
+            self.assertFalse(textctrl.IsEditable())
+        self.assertEqual("0.0", panel.gridAtoms.GetCellValue(0, 1))
+        self.assertEqual("3.0385", panel.gridAtoms.GetCellValue(0, 2))
+        self.assertEqual("3.0385", panel.gridAtoms.GetCellValue(0, 3))
+        return
+
     def test_onCellRightClick(self):
         "check right-click handling over the atoms grid."
         # disable modal gridAtoms.PopupMenu

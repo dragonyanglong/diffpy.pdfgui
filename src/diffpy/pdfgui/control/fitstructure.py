@@ -16,6 +16,7 @@
 parameters."""
 
 import copy
+import os
 import re
 
 import numpy
@@ -75,7 +76,19 @@ class FitStructure(PDFStructure):
         self.selected_pairs = "all-all"
         self.initial.pdffit["sgoffset"] = [0.0, 0.0, 0.0]
         self.custom_spacegroup = None
+        self.cartesian_coordinates = False
         return
+
+    def _set_cartesian_coordinates(self, enabled):
+        """Mark structure coordinates as Cartesian-only."""
+        self.cartesian_coordinates = bool(enabled)
+        if self.cartesian_coordinates:
+            self.lattice.setLatPar(1.0, 1.0, 1.0, 90.0, 90.0, 90.0)
+        return
+
+    def hasCartesianCoordinates(self):
+        """Return True when atom x/y/z values are Cartesian coordinates."""
+        return bool(getattr(self, "cartesian_coordinates", False))
 
     def _update_custom_spacegroup(self, parser):
         """Helper method for read() and readStr(), which takes care of
@@ -113,6 +126,10 @@ class FitStructure(PDFStructure):
         p = PDFStructure.read(self, filename, format)
         # update data only after successful reading
         self._update_custom_spacegroup(p)
+        pformat = getattr(p, "format", None)
+        if pformat is None:
+            pformat = os.path.splitext(filename)[1].lstrip(".").lower()
+        self._set_cartesian_coordinates(pformat == "xyz")
         # FIXME Temporary workaround to prevent forced isotropy of the Uij
         # values.  To be removed and handled by atom isotropy column.
         self.anisotropy = True
@@ -128,6 +145,8 @@ class FitStructure(PDFStructure):
         p = PDFStructure.readStr(self, s, format)
         # update data only after successful reading
         self._update_custom_spacegroup(p)
+        pformat = getattr(p, "format", None)
+        self._set_cartesian_coordinates(pformat == "xyz" or format == "xyz")
         # FIXME Temporary workaround to prevent forced isotropy of the Uij
         # values.  To be removed and handled by atom isotropy column.
         self.anisotropy = True
@@ -751,6 +770,8 @@ class FitStructure(PDFStructure):
         # copy constraints
         other.constraints = copy.deepcopy(self.constraints)
         other.selected_pairs = self.selected_pairs
+        if isinstance(other, FitStructure):
+            other._set_cartesian_coordinates(self.hasCartesianCoordinates())
         return other
 
     def load(self, z, subpath):
@@ -791,6 +812,9 @@ class FitStructure(PDFStructure):
         if "custom_spacegroup" in rootDict:
             spkl = z.read(subpath + "custom_spacegroup")
             self.custom_spacegroup = CtrlUnpickler.loads(spkl)
+        if "cartesian_coordinates" in rootDict:
+            value = asunicode(z.read(subpath + "cartesian_coordinates")).strip()
+            self._set_cartesian_coordinates(value == "1")
         return
 
     def save(self, z, subpath):
@@ -815,6 +839,8 @@ class FitStructure(PDFStructure):
         if self.custom_spacegroup:
             spkl = safeCPickleDumps(self.custom_spacegroup)
             z.writestr(subpath + "custom_spacegroup", spkl)
+        if self.hasCartesianCoordinates():
+            z.writestr(subpath + "cartesian_coordinates", "1")
         return
 
     def getYNames(self):

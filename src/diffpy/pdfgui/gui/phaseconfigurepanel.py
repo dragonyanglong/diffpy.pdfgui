@@ -261,6 +261,14 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
             "textCtrlStepcut": "stepcut",
             "textCtrlSpdiameter": "spdiameter",
         }
+        self.lLatticeTextCtrls = (
+            "textCtrlA",
+            "textCtrlB",
+            "textCtrlC",
+            "textCtrlAlpha",
+            "textCtrlBeta",
+            "textCtrlGamma",
+        )
 
         # bind onSetFocus onKillFocus events to text controls
         for tname in self.lConstraintsMap:
@@ -352,6 +360,12 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
                     self.gridAtoms.SetReadOnly(i, j, False)
                     self.gridAtoms.SetCellBackgroundColour(i, j, wx.NullColour)
 
+        if self.structure and self.structure.hasCartesianCoordinates():
+            for key in self.lLatticeTextCtrls:
+                textCtrl = getattr(self, key)
+                textCtrl.SetEditable(False)
+                textCtrl.SetBackgroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_GRAYTEXT))
+
         return
 
     def applyTextCtrlChange(self, id, value):
@@ -362,6 +376,10 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         """
         if self.structure is None:
             return
+        if self.structure.hasCartesianCoordinates():
+            lattice_ids = [getattr(self, key).GetId() for key in self.lLatticeTextCtrls]
+            if id in lattice_ids:
+                return None
 
         try:
             value = float(value)
