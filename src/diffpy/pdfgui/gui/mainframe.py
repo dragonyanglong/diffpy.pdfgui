@@ -27,7 +27,7 @@ import wx.lib.newevent
 from diffpy.pdfgui.control import structureviewer
 from diffpy.pdfgui.control.controlerrors import ControlError, ControlFileError
 from diffpy.pdfgui.control.pdfguicontrol import pdfguicontrol
-from diffpy.pdfgui.gui import pdfguiglobals
+from diffpy.pdfgui.gui import pdfguiglobals, wxcompat  # noqa: F401
 from diffpy.pdfgui.gui.aboutdialog import DialogAbout
 from diffpy.pdfgui.gui.adddatapanel import AddDataPanel
 from diffpy.pdfgui.gui.addphasepanel import AddPhasePanel

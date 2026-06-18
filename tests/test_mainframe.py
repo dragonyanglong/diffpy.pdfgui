@@ -19,6 +19,7 @@ import unittest
 import wx
 from testutils import GUITestCase
 
+from diffpy.pdfgui.gui import wxcompat
 from diffpy.pdfgui.gui.mainframe import MainFrame
 
 # ----------------------------------------------------------------------------
@@ -55,6 +56,30 @@ class TestMainFrame(GUITestCase):
     def test_disableMainMenuItems(self):
         "cover MainFrame.disableMainMenuItems method."
         self.frame.disableMainMenuItems()
+        return
+
+    def test_classic_wx_layout_smoke(self):
+        "Check that newer wxPython keeps PDFgui's classic startup layout."
+        self.assertEqual("PDFgui2", self.frame.GetTitle())
+
+        toolbar = self.frame.GetToolBar()
+        self.assertIsNotNone(toolbar)
+        self.assertTrue(toolbar.IsShown())
+        self.assertGreaterEqual(toolbar.GetToolsCount(), 6)
+        if wx.Platform == "__WXMAC__":
+            self.assertEqual(1, wxcompat.get_system_option_int("mac.toolbar.no-native"))
+
+        snapshot = wxcompat.pane_layout_snapshot(self.frame)
+        self.assertTrue(snapshot["treeCtrlMain"]["shown"])
+        self.assertTrue(snapshot["plotPanel"]["shown"])
+        self.assertTrue(snapshot["outputPanel"]["shown"])
+        self.assertTrue(snapshot["welcome"]["shown"])
+        self.assertEqual("Fit Tree", snapshot["treeCtrlMain"]["caption"])
+        self.assertEqual("Plot Control", snapshot["plotPanel"]["caption"])
+        self.assertEqual("CMI Output", snapshot["outputPanel"]["caption"])
+        self.assertEqual(wx.aui.AUI_DOCK_LEFT, snapshot["treeCtrlMain"]["direction"])
+        self.assertEqual(wx.aui.AUI_DOCK_LEFT, snapshot["plotPanel"]["direction"])
+        self.assertEqual(wx.aui.AUI_DOCK_BOTTOM, snapshot["outputPanel"]["direction"])
         return
 
 
