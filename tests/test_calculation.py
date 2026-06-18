@@ -114,6 +114,20 @@ class TestCalculation(unittest.TestCase):
         self.assertEqual(40, len(calc.Gcalc))
         return
 
+    def test_debye_calculate_with_zero_qmax_uses_untruncated_limit(self):
+        """Check DPC treats qmax=0 as an internal untruncated calculation."""
+        control = PDFGuiControl()
+        fit = control.newFitting("fit")
+        control.loadStructure(fit, "tests/testdata/Ni.stru")
+        calc = control.newCalculation(fit, "calc_dpc_zero_qmax")
+        calc.pctype = "DPC"
+        calc.qmax = 0.0
+        calc.setRGrid(1.0, 0.1, 5.0)
+        calc.calculate()
+        self.assertEqual(0.0, calc.qmax)
+        self.assertEqual(40, len(calc.Gcalc))
+        return
+
     def test_calculate_honors_zero_phase_scale(self):
         """Check Calculation.calculate() applies phase scale exactly."""
         control = PDFGuiControl()

@@ -55,6 +55,8 @@ class Calculation(PDFComponent):
     dscale -- total scale factor
     """
 
+    DEBYE_UNTRUNCATED_QMAX = 10000.0
+
     def __init__(self, name):
         """Initialize Calculation.
 
@@ -157,7 +159,10 @@ class Calculation(PDFComponent):
         elif self.stype != "X":
             raise ControlValueError("Unknown scattering type %r" % self.stype)
 
-        pc.qmax = self.qmax
+        qmax = self.qmax
+        if self.pctype == "DPC" and qmax <= 0.0:
+            qmax = self.DEBYE_UNTRUNCATED_QMAX
+        pc.qmax = qmax
         pc.qmin = self.qmin
         pc.qdamp = self.qdamp
         pc.qbroad = self.qbroad

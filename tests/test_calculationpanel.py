@@ -55,8 +55,12 @@ class TestCalculationPanel(GUITestCase):
 
     def test_onPctype(self):
         "check CalculationPanel.onPctype method"
+        self.panel.calculation.qmax = 0.0
+        self.panel.textCtrlQmax.SetValue("0.0")
         self._selectcalculator(1)
         self.assertEqual("DPC", self.panel.calculation.pctype)
+        self.assertEqual(0.0, self.panel.calculation.qmax)
+        self.assertEqual("0.0", self.panel.textCtrlQmax.GetValue())
         self._selectcalculator(0)
         self.assertEqual("PC", self.panel.calculation.pctype)
         return
