@@ -65,6 +65,18 @@ class CalculationPanel(wx.Panel, PDFPanel):
         self.radioBoxStype.SetSelection(0)
         outerSizer.Add(self.radioBoxStype, 0, wx.ALL, 5)
 
+        self.radioBoxPctype = wx.RadioBox(
+            self,
+            wx.ID_ANY,
+            "Calculator Type",
+            choices=["PDF", "DebyePDF"],
+            majorDimension=2,
+            style=wx.RA_SPECIFY_COLS,
+        )
+        self.radioBoxPctype.SetMinSize((330, 43))
+        self.radioBoxPctype.SetSelection(0)
+        outerSizer.Add(self.radioBoxPctype, 0, wx.ALL, 5)
+
         grid_sizer_1 = wx.FlexGridSizer(4, 6, 5, 10)
         outerSizer.Add(grid_sizer_1, 0, wx.ALL | wx.EXPAND, 5)
 
@@ -150,6 +162,7 @@ class CalculationPanel(wx.Panel, PDFPanel):
         self.Layout()
 
         self.Bind(wx.EVT_RADIOBOX, self.onStype, self.radioBoxStype)
+        self.Bind(wx.EVT_RADIOBOX, self.onPctype, self.radioBoxPctype)
         # end wxGlade
         self.__customProperties()
 
@@ -160,6 +173,7 @@ class CalculationPanel(wx.Panel, PDFPanel):
         self._focusedText = None
         self.calculation = None
         self.stypeMap = {0: "N", 1: "X"}
+        self.pctypeMap = {0: "PC", 1: "DPC"}
 
         self.ctrlMap = {
             "rmin": "textCtrlCalcFrom",
@@ -209,6 +223,16 @@ class CalculationPanel(wx.Panel, PDFPanel):
             elif stype == "X":
                 self.radioBoxStype.SetSelection(1)
 
+            pctype = self.calculation.pctype
+
+            if pctype == "PC":
+                self.radioBoxPctype.SetSelection(0)
+            elif pctype == "DPC":
+                self.radioBoxPctype.SetSelection(1)
+            else:
+                self.calculation.pctype = "PC"
+                self.radioBoxPctype.SetSelection(0)
+
         for key, value in self.ctrlMap.items():
             textCtrl = getattr(self, value)
 
@@ -232,6 +256,12 @@ class CalculationPanel(wx.Panel, PDFPanel):
     def onStype(self, event):  # wxGlade: CalculationPanel.<event_handler>
         value = event.GetInt()
         self.calculation.stype = self.stypeMap[value]
+        self.mainFrame.needsSave()
+        return
+
+    def onPctype(self, event):
+        value = event.GetInt()
+        self.calculation.pctype = self.pctypeMap[value]
         self.mainFrame.needsSave()
         return
 

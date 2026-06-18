@@ -1,0 +1,68 @@
+#!/usr/bin/env python
+##############################################################################
+#
+# diffpy.pdfgui     Complex Modeling Initiative
+#                   (c) 2019 Brookhaven Science Associates,
+#                   Brookhaven National Laboratory.
+#                   All rights reserved.
+#
+# See AUTHORS.txt for a list of people who contributed.
+# See LICENSE.txt for license information.
+#
+##############################################################################
+"""Unit tests for Calculation panel."""
+
+import unittest
+
+import wx
+from testutils import GUITestCase, datafile
+
+from diffpy.pdfgui.gui.mainframe import MainFrame
+
+
+class TestCalculationPanel(GUITestCase):
+    @classmethod
+    def setUpClass(cls):
+        GUITestCase.setUpClass()
+        cls.app = wx.App()
+        cls.frame = MainFrame(None, -1, "")
+        tree = cls.frame.treeCtrlMain
+        fit = tree.AddFit("Fit")
+        tree.AddPhase(fit, "Ni.stru", filename=datafile("Ni.stru"))
+        calc = tree.AddCalc(fit, "Calculation 1")
+        cls.frame.makeTreeSelection(calc)
+        return
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.frame.Close()
+        cls.app.Destroy()
+        GUITestCase.tearDownClass()
+        return
+
+    def setUp(self):
+        self.panel = self.frame.rightPanel
+        return
+
+    def _selectcalculator(self, selection):
+        "select specified item in calculator type radio box"
+        rbxid = self.panel.radioBoxPctype.Id
+        self.panel.radioBoxPctype.SetSelection(selection)
+        e = wx.CommandEvent(wx.EVT_RADIOBOX.typeId, rbxid)
+        e.SetInt(selection)
+        self.panel.ProcessEvent(e)
+        return
+
+    def test_onPctype(self):
+        "check CalculationPanel.onPctype method"
+        self._selectcalculator(1)
+        self.assertEqual("DPC", self.panel.calculation.pctype)
+        self._selectcalculator(0)
+        self.assertEqual("PC", self.panel.calculation.pctype)
+        return
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+# End of file
