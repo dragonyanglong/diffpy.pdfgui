@@ -21,6 +21,7 @@ import pickle
 
 from diffpy.pdfgui.control.controlerrors import ControlConfigError, ControlKeyError, ControlValueError
 from diffpy.pdfgui.control.pdfcomponent import PDFComponent
+from diffpy.pdfgui.control.pdffitsharp import apply_pdffit_sharpness
 from diffpy.pdfgui.utils import safeCPickleDumps
 
 from diffpy.srreal.pdfcalculator import PDFCalculator, DebyePDFCalculator
@@ -182,6 +183,7 @@ class Calculation(PDFComponent):
         if struc.getvar("stepcut"):
             pc.addEnvelope("stepcut")
             pc.stepcut = struc.getvar("stepcut")
+        apply_pdffit_sharpness(pc, struc)
         struc.applyCMIPairSelection(pc)
         return pc
 

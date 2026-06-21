@@ -128,6 +128,57 @@ class TestCalculation(unittest.TestCase):
         self.assertEqual(40, len(calc.Gcalc))
         return
 
+    def test_stepcut_hard_cuts_calculated_pdf(self):
+        """Check stepcut envelope truncates phase PDF above cutoff."""
+        control = PDFGuiControl()
+        fit = control.newFitting("fit")
+        struc = control.loadStructure(fit, "tests/testdata/Ni.stru")
+        struc.setvar("stepcut", 3.0)
+        calc = control.newCalculation(fit, "calc_stepcut")
+        calc.qmax = 20.0
+        calc.setRGrid(1.0, 0.1, 5.0)
+        calc.calculate()
+        for r, g in zip(calc.rcalc, calc.Gcalc):
+            if r > 3.0:
+                self.assertEqual(0.0, g)
+        return
+
+    def test_sratio_rcut_changes_short_range_peak_widths(self):
+        """Check PDFfit sratio/rcut broadening affects calculated PDF."""
+        control = PDFGuiControl()
+        fit = control.newFitting("fit")
+        struc = control.loadStructure(fit, "tests/testdata/Ni.stru")
+        calc = control.newCalculation(fit, "calc_sratio")
+        calc.qmax = 20.0
+        calc.setRGrid(1.0, 0.02, 5.0)
+        calc.calculate()
+        baseline = list(calc.Gcalc)
+
+        struc.setvar("rcut", 4.0)
+        struc.setvar("sratio", 2.0)
+        calc.calculate()
+        broadened = list(calc.Gcalc)
+
+        self.assertEqual(len(baseline), len(broadened))
+        self.assertTrue(any(abs(a - b) > 1e-8 for a, b in zip(baseline, broadened)))
+        return
+
+    def test_sratio_without_rcut_keeps_default_pdf(self):
+        """Check sratio has no PDFfit effect when rcut is not set."""
+        control = PDFGuiControl()
+        fit = control.newFitting("fit")
+        struc = control.loadStructure(fit, "tests/testdata/Ni.stru")
+        calc = control.newCalculation(fit, "calc_sratio_no_rcut")
+        calc.qmax = 20.0
+        calc.setRGrid(1.0, 0.1, 5.0)
+        calc.calculate()
+        baseline = list(calc.Gcalc)
+
+        struc.setvar("sratio", 2.0)
+        calc.calculate()
+        self.assertEqual(baseline, calc.Gcalc)
+        return
+
     def test_debye_calculate_with_zero_qmax_uses_untruncated_limit(self):
         """Check DPC treats qmax=0 as an internal untruncated calculation."""
         control = PDFGuiControl()
@@ -168,6 +219,25 @@ class TestCalculation(unittest.TestCase):
         calc.calculate()
         self.assertEqual(40, len(calc.Gcalc))
         self.assertNotEqual([0.0] * 40, calc.Gcalc)
+        return
+
+    def test_sratio_rcut_supports_type_pair_selection(self):
+        """Check PDFfit sharpness works with type partial PDFs."""
+        control = PDFGuiControl()
+        fit = control.newFitting("fit")
+        struc = control.loadStructure(fit, "tests/testdata/CdSe_bulk_wur.stru")
+        struc.setvar("rcut", 4.0)
+        struc.setvar("sratio", 2.0)
+        totals = {}
+        for pair in ("Cd-Cd", "Se-Se", "Cd-Se"):
+            struc.setSelectedPairs(pair)
+            calc = control.newCalculation(fit, "calc_" + pair)
+            calc.qmax = 20.0
+            calc.setRGrid(1.0, 0.1, 6.0)
+            calc.calculate()
+            self.assertEqual(50, len(calc.Gcalc))
+            totals[pair] = sum(abs(g) for g in calc.Gcalc)
+        self.assertEqual(3, len(set(totals.values())))
         return
 
 
