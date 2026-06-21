@@ -106,17 +106,19 @@ def test_structure_constraints_map_to_all_cmi_phase_generators():
         "lat(1)": 2,
         "delta1": 3,
         "delta2": 4,
-        "x(1)": 5,
-        "y(1)": 6,
-        "z(1)": 7,
-        "u11(1)": 8,
-        "u22(1)": 9,
-        "u33(1)": 10,
-        "u12(1)": 11,
-        "u13(1)": 12,
-        "u23(1)": 13,
-        "occ(1)": 14,
+        "sratio": 5,
+        "x(1)": 6,
+        "y(1)": 7,
+        "z(1)": 8,
+        "u11(1)": 9,
+        "u22(1)": 10,
+        "u33(1)": 11,
+        "u12(1)": 12,
+        "u13(1)": 13,
+        "u23(1)": 14,
+        "occ(1)": 15,
     }
+    structure.setvar("rcut", 4.0)
     for name, idx in constraints.items():
         structure.constraints[name] = Constraint("@%i" % idx)
     configure_with_parameter_values(
@@ -126,16 +128,17 @@ def test_structure_constraints_map_to_all_cmi_phase_generators():
             2: 3.6,
             3: 0.1,
             4: 0.2,
-            5: 0.11,
-            6: 0.12,
-            7: 0.13,
-            8: 0.01,
-            9: 0.02,
-            10: 0.03,
-            11: 0.004,
-            12: 0.005,
-            13: 0.006,
-            14: 0.9,
+            5: 1.5,
+            6: 0.11,
+            7: 0.12,
+            8: 0.13,
+            9: 0.01,
+            10: 0.02,
+            11: 0.03,
+            12: 0.004,
+            13: 0.005,
+            14: 0.006,
+            15: 0.9,
         },
     )
 
@@ -148,6 +151,7 @@ def test_structure_constraints_map_to_all_cmi_phase_generators():
         assert lattice.a.value == pytest.approx(3.6)
         assert generator.delta1.value == pytest.approx(0.1)
         assert generator.delta2.value == pytest.approx(0.2)
+        assert generator.sratio.value == pytest.approx(1.5)
         assert atom.x.value == pytest.approx(0.11)
         assert atom.y.value == pytest.approx(0.12)
         assert atom.z.value == pytest.approx(0.13)
@@ -188,6 +192,8 @@ def test_phase_options_initialize_cmi_fit_generators():
     _, fitting, structure, _ = make_ni_fit("cmi-fit-phase-options")
     structure.setvar("delta1", 0.2)
     structure.setvar("delta2", 0.3)
+    structure.setvar("sratio", 1.7)
+    structure.setvar("rcut", 4.0)
     structure.setvar("spdiameter", 15.0)
     structure.setvar("stepcut", 0.7)
 
@@ -197,8 +203,25 @@ def test_phase_options_initialize_cmi_fit_generators():
     generator = fitting._cmicontexts[0]["generators"][0]["generator"]
     assert generator.delta1.value == pytest.approx(0.2)
     assert generator.delta2.value == pytest.approx(0.3)
+    assert generator.sratio.value == pytest.approx(1.7)
     assert generator._calc.spdiameter == pytest.approx(15.0)
     assert generator._calc.stepcut == pytest.approx(0.7)
+
+
+def test_sratio_constraint_updates_refined_structure():
+    _, fitting, structure, _ = make_ni_fit("cmi-fit-sratio")
+    structure.setvar("rcut", 4.0)
+    structure.constraints["sratio"] = Constraint("@1")
+    fitting.updateParameters()
+    fitting.parameters[1].setInitial(1.5)
+
+    fitting.getServer()
+    fitting.configure()
+    generator = fitting._cmicontexts[0]["generators"][0]["generator"]
+    assert generator.sratio.value == pytest.approx(1.5)
+    assert fitting.refine_step() is True
+
+    assert structure.refined.getvar("sratio") == pytest.approx(fitting.parameters[1].refined)
 
 
 def test_pair_selection_changes_cmi_fit_generator_result():

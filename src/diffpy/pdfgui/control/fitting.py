@@ -21,9 +21,11 @@ import time
 
 from diffpy.pdfgui.control.controlerrors import ControlError, ControlStatusError, ControlValueError
 from diffpy.pdfgui.control.organizer import Organizer
+from diffpy.pdfgui.control.pdffitsharp import apply_pdffit_sharpness
 from diffpy.pdfgui.utils import safeCPickleDumps
 
 from diffpy.srfit.fitbase import FitContribution, FitRecipe, FitResults, Profile
+from diffpy.srfit.fitbase.parameter import ParameterAdapter
 from diffpy.srfit.pdf import DebyePDFGenerator, PDFGenerator, PDFParser
 from scipy.optimize import leastsq
 
@@ -439,7 +441,18 @@ class Fitting(Organizer):
         if struc.getvar("stepcut"):
             calculator.addEnvelope("stepcut")
             calculator.stepcut = struc.getvar("stepcut")
+        sharp_model = apply_pdffit_sharpness(calculator, struc, force="sratio" in struc.constraints)
+        if sharp_model is not None:
+            self._bindCMISharpPeakWidthParameters(generator, sharp_model)
+            generator.addParameter(ParameterAdapter("sratio", sharp_model, attr="sratio"))
         struc.applyCMIPairSelection(calculator)
+        return
+
+    def _bindCMISharpPeakWidthParameters(self, generator, sharp_model):
+        """Bind srfit peak-width parameters after installing sharp model."""
+        for name in ("delta1", "delta2", "qbroad"):
+            generator.removeParameter(getattr(generator, name))
+            generator.addParameter(ParameterAdapter(name, sharp_model.base, attr=name))
         return
 
     def _configureCMIDataSet(self, didx, dataset):
@@ -1048,6 +1061,11 @@ class Fitting(Organizer):
                 self.cmirecipe.constrain(generator.delta1, var_name)
             elif key_ref == 'delta2':
                 self.cmirecipe.constrain(generator.delta2, var_name)
+            elif key_ref == 'sratio':
+                if hasattr(generator, "sratio"):
+                    self.cmirecipe.constrain(generator.sratio, var_name)
+                else:
+                    handled = False
             elif key_ref == 'u11':
                 self.cmirecipe.constrain(atoms[key_arg - 1].U11, var_name)
             elif key_ref == 'u22':
