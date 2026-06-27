@@ -47,7 +47,7 @@ def make_bond_fitting():
     return fitting
 
 
-def test_cmi_variable_output_sorts_by_numeric_index():
+def test_cmi_variable_output_sorts_and_uses_decimal_format():
     text = "\n".join(
         [
             "Variables (Uncertainties invalid)",
@@ -61,10 +61,14 @@ def test_cmi_variable_output_sorts_by_numeric_index():
         ]
     )
 
-    sorted_text = Fitting._sortCMIVariables(text)
+    sorted_text = Fitting._formatCMIVariables(text)
 
     var_lines = [line.split()[0] for line in sorted_text.splitlines() if line.startswith("var")]
     assert var_lines == ["var1", "var3", "var11", "var14", "var17"]
+    assert "3.82019748e-01" not in sorted_text
+    assert "8.09749647e+03" not in sorted_text
+    assert "var1   0.38201975 +/- 0.00843527" in sorted_text
+    assert "var11  8097.49647000 +/- 0.00435891" in sorted_text
 
 
 def test_outputBondLengthTypes_uses_legacy_output_format():

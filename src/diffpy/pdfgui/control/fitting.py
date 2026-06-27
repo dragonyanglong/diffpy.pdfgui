@@ -903,7 +903,7 @@ class Fitting(Organizer):
     def _formatCMIResults(self):
         """Return a printable CMI fit summary."""
         try:
-            return self._sortCMIVariables(str(FitResults(self.cmirecipe)))
+            return self._formatCMIVariables(str(FitResults(self.cmirecipe)))
         except (IndexError, ValueError):
             lines = ["FitResults summary unavailable for this CMI recipe.", "Refined parameters:"]
             for idx in sorted(self.parameters):
@@ -912,9 +912,14 @@ class Fitting(Organizer):
             return "\n".join(lines) + "\n"
 
     @staticmethod
-    def _sortCMIVariables(text):
-        """Sort varN lines by numeric N while preserving other output."""
-        varline = re.compile(r"^(var(\d+)\s+.*)$")
+    def _formatCMIVariables(text):
+        """Sort and format varN lines while preserving other output."""
+        varline = re.compile(
+            r"^(var(\d+))\s+"
+            r"([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)"
+            r"(\s+\+/-\s+)"
+            r"([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)(.*)$"
+        )
         lines = text.splitlines()
         sorted_lines = []
         block = []
@@ -927,7 +932,15 @@ class Fitting(Organizer):
         for line in lines:
             match = varline.match(line)
             if match:
-                block.append((int(match.group(2)), line))
+                name, idx, value, plusminus, uncertainty, suffix = match.groups()
+                formatted = "%-6s %s%s%s%s" % (
+                    name,
+                    Fitting._formatCMINumber(value),
+                    plusminus,
+                    Fitting._formatCMINumber(uncertainty),
+                    suffix,
+                )
+                block.append((int(idx), formatted))
             else:
                 flushBlock()
                 sorted_lines.append(line)
@@ -935,6 +948,11 @@ class Fitting(Organizer):
 
         newline = "\n" if text.endswith("\n") else ""
         return "\n".join(sorted_lines) + newline
+
+    @staticmethod
+    def _formatCMINumber(value):
+        """Format CMI output numbers without scientific notation."""
+        return "%.8f" % float(value)
 
     def refine_step(self):
         """Run a single step of the fit.
