@@ -1009,8 +1009,8 @@ class Fitting(Organizer):
                 for i in range(1, 4)
             ]
             angles = [self._formatResultNumber(refined.getvar("lat(%i)" % i), 5) for i in range(4, 7)]
-            lines.append("  %-20s : %s    %s    %s" % tuple(["Lattice parameters"] + latpars))
-            lines.append("  %-20s : %s    %s    %s" % tuple(["          & angles"] + angles))
+            lines.append("  %-18s : %s    %s    %s" % tuple(["Lattice parameters"] + latpars))
+            lines.append("  %-18s : %s    %s    %s" % tuple(["        & angles"] + angles))
             lines.append("  Atom positions and occupancies:")
             for atom in refined:
                 lines.append(

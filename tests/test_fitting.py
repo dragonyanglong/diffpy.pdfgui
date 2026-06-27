@@ -143,6 +143,11 @@ def test_refine_step_populates_cmi_results_and_curves():
     assert "=============================== CMI RESULTS" not in fitting.res
     assert "Lattice parameters" in fitting.res
     assert "& angles" in fitting.res
+    scale_line = next(line for line in fitting.res.splitlines() if "Scale factor" in line)
+    lattice_line = next(line for line in fitting.res.splitlines() if "Lattice parameters" in line)
+    angles_line = next(line for line in fitting.res.splitlines() if "& angles" in line)
+    assert lattice_line.index(":") == scale_line.index(":")
+    assert angles_line.index(":") == scale_line.index(":")
     assert "qmin" in fitting.res
     assert "qmax / qdamp" not in fitting.res
     assert "qbroad / scale" not in fitting.res
