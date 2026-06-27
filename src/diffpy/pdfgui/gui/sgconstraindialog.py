@@ -25,6 +25,8 @@ from diffpy.pdfgui.gui.pdfpanel import PDFPanel
 
 
 class SGConstrainDialog(wx.Dialog, PDFPanel):
+    NUMERIC_TEXTCTRL_SIZE = (90, -1)
+
     def __init__(self, *args, **kwds):
         PDFPanel.__init__(self)
         # begin wxGlade: SGConstrainDialog.__init__
@@ -118,11 +120,18 @@ class SGConstrainDialog(wx.Dialog, PDFPanel):
             self.offsetTextCtrlY,
             self.offsetTextCtrlZ,
         ]
+        self._setNumericTextCtrlSizes()
 
         # Set the focus events.
         for textctrl in self.textCtrls:
             textctrl.Bind(wx.EVT_KILL_FOCUS, self.onKillFocus)
         self.sgComboBox.Bind(wx.EVT_KILL_FOCUS, self.onKillFocus)
+        return
+
+    def _setNumericTextCtrlSizes(self):
+        """Set consistent widths for numeric text controls."""
+        for textctrl in self.textCtrls:
+            textctrl.SetMinSize(self.NUMERIC_TEXTCTRL_SIZE)
         return
 
     def updateSpaceGroupList(self):
