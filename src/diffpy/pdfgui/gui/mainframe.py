@@ -649,9 +649,21 @@ class MainFrame(wx.Frame):
     def __setupToolBar(self):
         """This sets up the tool bar in the parent window."""
         self.toolBarPanel = wx.Panel(self, wx.ID_ANY)
-        self.toolBar = wx.ToolBar(self.toolBarPanel, wx.ID_ANY, style=wx.TB_HORIZONTAL | wx.NO_BORDER)
-        size = (16, 16)
+        style = wx.TB_HORIZONTAL | wx.TB_FLAT | wx.TB_NODIVIDER | wx.NO_BORDER
+        self.toolBar = wx.ToolBar(self.toolBarPanel, wx.ID_ANY, style=style)
+        size = (24, 24)
+        panel_height = 56
         self.toolBar.SetToolBitmapSize(size)
+
+        def bitmapFromIcon(iconname, maskcolor=None):
+            image = wx.Image(iconpath(iconname), wx.BITMAP_TYPE_ANY)
+            image.Rescale(size[0], size[1], wx.IMAGE_QUALITY_HIGH)
+            bitmap = wx.Bitmap(image)
+            if maskcolor is not None:
+                mask = wx.Mask(bitmap, maskcolor)
+                bitmap.SetMask(mask)
+            return bitmap
+
         bitmap = wx.ArtProvider.GetBitmap(wx.ART_NEW, wx.ART_TOOLBAR, size)
         self.toolBar.AddTool(
             self.newId,
@@ -683,10 +695,7 @@ class MainFrame(wx.Frame):
         # This fixes the shadowing problem on Windows.
         # The bitmap has a white transparency color (mask)
         maskcolor = wx.Colour(red=255, green=255, blue=255)
-        bitmap = wx.Bitmap(iconpath("run.png"))
-        bitmap.SetSize(size)
-        mask = wx.Mask(bitmap, maskcolor)
-        bitmap.SetMask(mask)
+        bitmap = bitmapFromIcon("run.png", maskcolor)
         self.toolBar.AddTool(
             self.runFitId,
             "Start",
@@ -695,10 +704,7 @@ class MainFrame(wx.Frame):
             wx.ITEM_NORMAL,
             "Start a fit or calculation",
         )
-        bitmap = wx.Bitmap(iconpath("stop.png"))
-        bitmap.SetSize(size)
-        mask = wx.Mask(bitmap, maskcolor)
-        bitmap.SetMask(mask)
+        bitmap = bitmapFromIcon("stop.png", maskcolor)
         self.toolBar.AddTool(
             self.stopFitId,
             "Stop",
@@ -708,8 +714,7 @@ class MainFrame(wx.Frame):
             "Stop running fits or calculations",
         )
         self.toolBar.AddSeparator()
-        bitmap = wx.Bitmap(iconpath("datasetitem.png"))
-        bitmap.SetSize(size)
+        bitmap = bitmapFromIcon("datasetitem.png")
         self.toolBar.AddTool(
             self.quickPlotId,
             "Quick plot",
@@ -735,9 +740,10 @@ class MainFrame(wx.Frame):
             .Gripper(False)
             .Movable(False)
             .Floatable(False)
+            .Resizable(False)
             .DockFixed()
-            .BestSize(wx.Size(-1, 42))
-            .MinSize(wx.Size(-1, 42)),
+            .BestSize(wx.Size(-1, panel_height))
+            .MinSize(wx.Size(-1, panel_height)),
         )
         return
 
@@ -1045,7 +1051,7 @@ class MainFrame(wx.Frame):
         """Keep the toolbar panel docked as a fixed top pane."""
         pane = self.auiManager.GetPane("toolBarPanel")
         if pane.IsOk():
-            pane.Show().Top().Layer(10).BestSize(wx.Size(-1, 42)).MinSize(wx.Size(-1, 42))
+            pane.Show().Top().Layer(10).BestSize(wx.Size(-1, 56)).MinSize(wx.Size(-1, 56)).Resizable(False)
         return
 
     def updateConfiguration(self):
