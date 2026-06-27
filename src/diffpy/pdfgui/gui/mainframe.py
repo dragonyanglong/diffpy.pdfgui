@@ -724,13 +724,8 @@ class MainFrame(wx.Frame):
             "Plot PDF or structure",
         )
         self.toolBar.Realize()
-        toolbarSizer = wx.BoxSizer(wx.VERTICAL)
-        toolbarSizer.Add(self.toolBar, 0, 0, 0)
-        lineCover = wx.Panel(self.toolBarPanel, wx.ID_ANY, size=(-1, 1))
-        lineCover.SetBackgroundColour(self.toolBarPanel.GetBackgroundColour())
-        toolbarSizer.Add(lineCover, 0, wx.EXPAND, 0)
         sizer = wx.BoxSizer(wx.HORIZONTAL)
-        sizer.Add(toolbarSizer, 0, wx.ALIGN_CENTER_VERTICAL | wx.LEFT, 4)
+        sizer.Add(self.toolBar, 0, wx.ALIGN_CENTER_VERTICAL | wx.LEFT, 4)
         sizer.Add((0, 0), 1, wx.EXPAND, 0)
         self.toolBarPanel.SetSizer(sizer)
         self.auiManager.AddPane(
