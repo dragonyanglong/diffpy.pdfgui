@@ -900,10 +900,11 @@ class Fitting(Organizer):
             struc.refined = refined
         return
 
-    def _formatCMIResults(self):
+    def _formatCMIResults(self, fitresults=None):
         """Return a printable CMI fit summary."""
         try:
-            return self._formatCMIVariables(str(FitResults(self.cmirecipe)))
+            fitresults = fitresults or FitResults(self.cmirecipe)
+            return self._formatCMIVariables(str(fitresults))
         except (IndexError, ValueError):
             lines = ["FitResults summary unavailable for this CMI recipe.", "Refined parameters:"]
             for idx in sorted(self.parameters):
@@ -954,15 +955,22 @@ class Fitting(Organizer):
         """Format CMI output numbers without scientific notation."""
         return "%.8f" % float(value)
 
-    def _formatResultSummary(self):
+    @staticmethod
+    def _formatResultNumber(value, precision=8):
+        """Format Results-tab numbers without scientific notation."""
+        text = ("%.*f" % (precision, float(value))).rstrip("0").rstrip(".")
+        return text if text and text != "-0" else "0"
+
+    def _formatResultSummary(self, fitresults=None):
         """Return a concise PDFgui result summary for the Results tab."""
+        fitresults = fitresults or self._fitResults()
         lines = [
             "CMI REFINEMENT RESULTS",
             "",
             "PHASES",
             "------------------------------------------------------------------------------",
         ]
-        lines.extend(self._formatPhaseResults())
+        lines.extend(self._formatPhaseResults(fitresults))
         lines.extend(["", "DATA SETS", "------------------------------------------------------------------------------"])
         lines.extend(self._formatDataSetResults())
         phase_content = self._formatRelativePhaseContent()
@@ -970,13 +978,14 @@ class Fitting(Organizer):
             lines.extend(["", "RELATIVE PHASE CONTENT", "------------------------------------------------------------------------------"])
             lines.extend(phase_content)
         lines.extend(["", "PARAMETERS", "------------------------------------------------------------------------------"])
-        lines.extend(self._formatParameterResults())
+        lines.extend(self._formatParameterResults(fitresults))
         lines.extend(["", "REFINEMENT", "------------------------------------------------------------------------------"])
-        lines.extend(self._formatRefinementResults())
+        lines.extend(self._formatRefinementResults(fitresults))
         return "\n".join(lines) + "\n"
 
-    def _formatPhaseResults(self):
+    def _formatPhaseResults(self, fitresults=None):
         """Return phase-specific result summary lines."""
+        uncertainties = self._parameterUncertainties(fitresults)
         lines = []
         for idx, struc in enumerate(self.strucs, start=1):
             refined = struc.refined or struc.initial
@@ -992,10 +1001,16 @@ class Fitting(Organizer):
                 "  sratio / rcut      : %s / %s"
                 % (self._formatCMINumber(refined.getvar("sratio")), self._formatCMINumber(refined.getvar("rcut")))
             )
-            lines.append(
-                "  Lattice            : %s %s %s %s %s %s"
-                % tuple(self._formatCMINumber(refined.getvar("lat(%i)" % i)) for i in range(1, 7))
-            )
+            latpars = [
+                self._formatValueWithUncertainty(
+                    refined.getvar("lat(%i)" % i),
+                    self._constraintUncertainty(struc.constraints.get("lat(%i)" % i), uncertainties),
+                )
+                for i in range(1, 4)
+            ]
+            angles = [self._formatResultNumber(refined.getvar("lat(%i)" % i), 5) for i in range(4, 7)]
+            lines.append("  %-20s : %s    %s    %s" % tuple(["Lattice parameters"] + latpars))
+            lines.append("  %-20s : %s    %s    %s" % tuple(["          & angles"] + angles))
             lines.append("  Atom positions and occupancies:")
             for atom in refined:
                 lines.append(
@@ -1049,17 +1064,11 @@ class Fitting(Organizer):
                 lines.append("  Rw                 : %s" % self._formatCMINumber(dataset.crw[-1]))
             lines.append("  Radiation          : %s" % ("X-ray" if dataset.stype == "X" else "Neutron"))
             lines.append("  Calculator         : %s" % ("PDF" if dataset.pctype == "PC" else "DebyePDF"))
-            lines.append(
-                "  qmax / qdamp       : %s / %s"
-                % (self._formatCMINumber(dataset.qmax), self._formatCMINumber(dataset.refined.get("qdamp", dataset.qdamp)))
-            )
-            lines.append(
-                "  qbroad / scale     : %s / %s"
-                % (
-                    self._formatCMINumber(dataset.refined.get("qbroad", dataset.qbroad)),
-                    self._formatCMINumber(dataset.refined.get("dscale", dataset.dscale)),
-                )
-            )
+            lines.append("  %-18s : %s" % ("qmin", self._formatCMINumber(dataset.qmin)))
+            lines.append("  %-18s : %s" % ("qmax", self._formatCMINumber(dataset.qmax)))
+            lines.append("  %-18s : %s" % ("qdamp", self._formatCMINumber(dataset.refined.get("qdamp", dataset.qdamp))))
+            lines.append("  %-18s : %s" % ("qbroad", self._formatCMINumber(dataset.refined.get("qbroad", dataset.qbroad))))
+            lines.append("  %-18s : %s" % ("scale factor", self._formatCMINumber(dataset.refined.get("dscale", dataset.dscale))))
             lines.append("  Selected pairs:")
             for sidx, struc in enumerate(self.strucs, start=1):
                 lines.append("    Phase %i : %s" % (sidx, struc.getSelectedPairs()))
@@ -1126,9 +1135,9 @@ class Fitting(Organizer):
             return None
         return [value / total for value in weights]
 
-    def _formatParameterResults(self):
+    def _formatParameterResults(self, fitresults=None):
         """Return parameter result summary lines."""
-        labels = self._parameterLabels()
+        uncertainties = self._parameterUncertainties(fitresults)
         nfixed = sum(1 for par in self.parameters.values() if par.fixed)
         nrefined = len(self.parameters) - nfixed
         nconstraints = sum(len(struc.constraints) for struc in self.strucs)
@@ -1143,12 +1152,15 @@ class Fitting(Organizer):
         if not self.parameters:
             lines.append("  none")
             return lines
+        entries = []
         for idx in sorted(self.parameters):
             par = self.parameters[idx]
             value = par.refined if par.refined is not None else par.initialValue()
-            label = labels.get(idx, "var%i" % idx)
             fixed = " (fixed)" if par.fixed else ""
-            lines.append("  var%-4i %-28s : %s%s" % (idx, label, self._formatCMINumber(value), fixed))
+            uncertainty = self._formatUncertainty(uncertainties.get(idx))
+            entries.append("%i: %s (%s)%s" % (idx, self._formatResultNumber(value, 6), uncertainty, fixed))
+        for i in range(0, len(entries), 3):
+            lines.append("  " + "".join("%-28s" % entry for entry in entries[i : i + 3]).rstrip())
         return lines
 
     def _parameterLabels(self):
@@ -1169,12 +1181,54 @@ class Fitting(Organizer):
         """Return sorted parameter indexes from a PDFgui constraint formula."""
         return sorted(set(int(idx) for idx in re.findall(r"@(\d+)\b", formula)))
 
-    def _formatRefinementResults(self):
+    def _formatRefinementResults(self, fitresults=None):
         """Return final refinement summary lines."""
+        reduced_chi2 = getattr(fitresults, "rchi2", None)
+        reduced_chi2 = self._formatCMINumber(reduced_chi2) if reduced_chi2 is not None else "not available"
         return [
-            "Iterations           : %i" % self.step,
+            "Reduced Chi2         : %s" % reduced_chi2,
             "Rw                   : %s" % self._formatCMINumber(self.rw),
         ]
+
+    def _fitResults(self):
+        """Return FitResults for the current recipe, or None when unavailable."""
+        try:
+            return FitResults(self.cmirecipe)
+        except (IndexError, ValueError):
+            return None
+
+    def _parameterUncertainties(self, fitresults):
+        """Return parameter-index to uncertainty mapping from FitResults."""
+        if fitresults is None:
+            return {}
+        rv = {}
+        for name, uncertainty in zip(getattr(fitresults, "varnames", []), getattr(fitresults, "varunc", [])):
+            match = re.match(r"var(\d+)$", name)
+            if match:
+                rv[int(match.group(1))] = float(uncertainty)
+        return rv
+
+    def _constraintUncertainty(self, constraint, uncertainties):
+        """Return uncertainty for a single-parameter constraint."""
+        if constraint is None:
+            return None
+        indexes = self._parameterIndexesInFormula(constraint.formula)
+        if len(indexes) != 1:
+            return None
+        return uncertainties.get(indexes[0])
+
+    def _formatValueWithUncertainty(self, value, uncertainty):
+        """Format compact value with optional uncertainty."""
+        text = self._formatResultNumber(value, 5)
+        if uncertainty is None:
+            return text
+        return "%s (%s)" % (text, self._formatUncertainty(uncertainty))
+
+    def _formatUncertainty(self, uncertainty):
+        """Format compact uncertainty for Results tab."""
+        if uncertainty is None:
+            return "n/a"
+        return self._formatResultNumber(uncertainty, 4)
 
     def _formatApplied(self, value):
         """Format an optional phase option."""
@@ -1217,10 +1271,11 @@ class Fitting(Organizer):
             gui.postEvent(gui.OUTPUT, None)
             gui.postEvent(gui.PLOTNOW, self)
 
+        fitresults = self._fitResults()
         self.cmiresults = "\n=============================== CMI RESULTS ==================================\n"
-        self.cmiresults += self._formatCMIResults()
+        self.cmiresults += self._formatCMIResults(fitresults)
         self.cmiresults += "============================ END OF CMI RESULTS ==============================\n\n"
-        self.res = "* %s\n\n%s" % (time.ctime(), self._formatResultSummary())
+        self.res = "* %s\n\n%s" % (time.ctime(), self._formatResultSummary(fitresults))
         self.__changeStatus(fitStatus=Fitting.DONE)
 
         return True

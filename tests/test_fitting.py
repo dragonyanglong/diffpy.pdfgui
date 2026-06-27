@@ -141,6 +141,15 @@ def test_refine_step_populates_cmi_results_and_curves():
     assert "DATA SETS" in fitting.res
     assert "PARAMETERS" in fitting.res
     assert "=============================== CMI RESULTS" not in fitting.res
+    assert "Lattice parameters" in fitting.res
+    assert "& angles" in fitting.res
+    assert "qmin" in fitting.res
+    assert "qmax / qdamp" not in fitting.res
+    assert "qbroad / scale" not in fitting.res
+    assert "Reduced Chi2" in fitting.res
+    assert "Iterations" not in fitting.res
+    assert "1:" in fitting.res
+    assert "var1    Phase" not in fitting.res
     assert fitting.snapshots
 
 
