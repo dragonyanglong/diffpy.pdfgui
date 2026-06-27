@@ -98,6 +98,22 @@ class TestDataSetPanel(GUITestCase):
         self.assertEqual({panel.NUMERIC_TEXTCTRL_SIZE[0]}, widths)
         return
 
+    def test_constraint_numeric_textctrl_widths(self):
+        "check DataSetConstraintPanel numeric text boxes use uniform width"
+        self._selectpage(1)
+        panel = self.pconstraints
+        widths = {getattr(panel, name).GetMinSize().width for name in panel.ctrlMap.values()}
+        self.assertEqual({panel.NUMERIC_TEXTCTRL_SIZE[0]}, widths)
+        return
+
+    def test_result_numeric_textctrl_widths(self):
+        "check DataSetResultsPanel numeric text boxes use uniform width"
+        self._selectpage(2)
+        panel = self.presults
+        widths = {getattr(panel, name).GetMinSize().width for name in panel.ctrlMap.values()}
+        self.assertEqual({panel.NUMERIC_TEXTCTRL_SIZE[0]}, widths)
+        return
+
     def test_onSampling(self):
         "check DataSetConfigurePanel.onSampling method"
         self._selectpage(0)

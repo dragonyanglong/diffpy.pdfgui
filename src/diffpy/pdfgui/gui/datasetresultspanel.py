@@ -25,6 +25,8 @@ from diffpy.pdfgui.gui.pdfpanel import PDFPanel
 
 
 class DataSetResultsPanel(wx.Panel, PDFPanel):
+    NUMERIC_TEXTCTRL_SIZE = (90, -1)
+
     def __init__(self, *args, **kwds):
         # begin wxGlade: DataSetResultsPanel.__init__
         kwds["style"] = kwds.get("style", 0) | wx.TAB_TRAVERSAL
@@ -96,8 +98,15 @@ class DataSetResultsPanel(wx.Panel, PDFPanel):
             "qdamp": "textCtrlQdamp",
             "qbroad": "textCtrlQbroad",
         }
+        self._setNumericTextCtrlSizes()
         # Define tooltips.
         self.setToolTips(tooltips.datasetresultspanel)
+        return
+
+    def _setNumericTextCtrlSizes(self):
+        """Set consistent widths for numeric text controls."""
+        for ctrlName in self.ctrlMap.values():
+            getattr(self, ctrlName).SetMinSize(self.NUMERIC_TEXTCTRL_SIZE)
         return
 
     def setResultsData(self):

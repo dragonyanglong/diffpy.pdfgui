@@ -25,6 +25,8 @@ from diffpy.pdfgui.gui.wxextensions.textctrlutils import textCtrlAsGridCell
 
 
 class DataSetConstraintPanel(wx.Panel, PDFPanel):
+    NUMERIC_TEXTCTRL_SIZE = (90, -1)
+
     def __init__(self, *args, **kwds):
         PDFPanel.__init__(self)
         # begin wxGlade: DataSetConstraintPanel.__init__
@@ -91,6 +93,7 @@ class DataSetConstraintPanel(wx.Panel, PDFPanel):
             "qdamp": "textCtrlQdamp",
             "qbroad": "textCtrlQbroad",
         }
+        self._setNumericTextCtrlSizes()
 
         # Give each textCtrl a name that can be referenced
         for key, value in self.ctrlMap.items():
@@ -106,6 +109,12 @@ class DataSetConstraintPanel(wx.Panel, PDFPanel):
 
         # Define tooltips.
         self.setToolTips(tooltips.datasetconstraintpanel)
+        return
+
+    def _setNumericTextCtrlSizes(self):
+        """Set consistent widths for numeric text controls."""
+        for ctrlName in self.ctrlMap.values():
+            getattr(self, ctrlName).SetMinSize(self.NUMERIC_TEXTCTRL_SIZE)
         return
 
     # Create the onTextCtrlKey event handler from textCtrlAsGridCell from
