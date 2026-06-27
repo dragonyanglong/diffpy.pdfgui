@@ -59,9 +59,8 @@ class TestMainFrame(GUITestCase):
 
     def test_toolbar_panel_is_visible(self):
         "check toolbar is docked as its own top panel"
-        pane = self.frame.auiManager.GetPane("toolBarPanel")
-        self.assertTrue(pane.IsOk())
-        self.assertTrue(pane.IsShown())
+        self.assertTrue(self.frame.toolBarPanel.IsShown())
+        self.assertIs(self.frame.toolBarPanel.GetParent(), self.frame.framePanel)
         self.assertIs(self.frame.toolBar.GetParent(), self.frame.toolBarPanel)
         return
 
