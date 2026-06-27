@@ -26,6 +26,7 @@ from diffpy.pdfgui.gui.pdfpanel import PDFPanel
 
 class SGConstrainDialog(wx.Dialog, PDFPanel):
     NUMERIC_TEXTCTRL_SIZE = (56, -1)
+    SPACE_GROUP_COMBO_SIZE = (120, -1)
 
     def __init__(self, *args, **kwds):
         PDFPanel.__init__(self)
@@ -47,6 +48,7 @@ class SGConstrainDialog(wx.Dialog, PDFPanel):
 
         self.sgComboBox = wx.ComboBox(self, wx.ID_ANY, choices=["P1"], style=0)
         self.sgComboBox.SetSelection(0)
+        self.sgComboBox.SetMinSize(self.SPACE_GROUP_COMBO_SIZE)
         sizer_3.Add(self.sgComboBox, 0, wx.ALL, 5)
 
         sizer_4 = wx.BoxSizer(wx.HORIZONTAL)

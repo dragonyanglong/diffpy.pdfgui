@@ -34,11 +34,12 @@ class TestSGConstrainDialog(GUITestCase):
         return
 
     def test_numeric_textctrl_widths(self):
-        "check origin offset text boxes use uniform width"
+        "check space group fields use configured widths"
         dlg = SGConstrainDialog(None)
         try:
             widths = {textctrl.GetMinSize().width for textctrl in dlg.textCtrls}
             self.assertEqual({dlg.NUMERIC_TEXTCTRL_SIZE[0]}, widths)
+            self.assertEqual(dlg.SPACE_GROUP_COMBO_SIZE[0], dlg.sgComboBox.GetMinSize().width)
         finally:
             dlg.Destroy()
         return
