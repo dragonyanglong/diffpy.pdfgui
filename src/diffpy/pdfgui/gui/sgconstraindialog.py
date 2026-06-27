@@ -25,7 +25,7 @@ from diffpy.pdfgui.gui.pdfpanel import PDFPanel
 
 
 class SGConstrainDialog(wx.Dialog, PDFPanel):
-    NUMERIC_TEXTCTRL_SIZE = (90, -1)
+    NUMERIC_TEXTCTRL_SIZE = (56, -1)
 
     def __init__(self, *args, **kwds):
         PDFPanel.__init__(self)
@@ -131,6 +131,7 @@ class SGConstrainDialog(wx.Dialog, PDFPanel):
     def _setNumericTextCtrlSizes(self):
         """Set consistent widths for numeric text controls."""
         for textctrl in self.textCtrls:
+            textctrl.SetInitialSize(self.NUMERIC_TEXTCTRL_SIZE)
             textctrl.SetMinSize(self.NUMERIC_TEXTCTRL_SIZE)
         return
 
