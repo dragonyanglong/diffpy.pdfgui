@@ -18,9 +18,6 @@
 
 import wx
 
-if wx.Platform == "__WXMAC__":
-    wx.SystemOptions.SetOption("mac.toolbar.no-native", 1)
-
 
 class PDFGuiApp(wx.App):
     def OnInit(self):
