@@ -47,6 +47,26 @@ def make_bond_fitting():
     return fitting
 
 
+def test_cmi_variable_output_sorts_by_numeric_index():
+    text = "\n".join(
+        [
+            "Variables (Uncertainties invalid)",
+            "------------------------------------------------------------------------------",
+            "var1   3.82019748e-01 +/- 8.43526879e-03",
+            "var11  8.09749647e+03 +/- 4.35891347e-03",
+            "var14  5.31465615e-03 +/- 4.74412805e-04",
+            "var17  -2.18977853e-04 +/- 1.02260686e-02",
+            "var3   3.52348442e+00 +/- 7.57898514e-04",
+            "Residual",
+        ]
+    )
+
+    sorted_text = Fitting._sortCMIVariables(text)
+
+    var_lines = [line.split()[0] for line in sorted_text.splitlines() if line.startswith("var")]
+    assert var_lines == ["var1", "var3", "var11", "var14", "var17"]
+
+
 def test_outputBondLengthTypes_uses_legacy_output_format():
     fitting = make_bond_fitting()
     structure = BondStructure([BondAtom("Ni"), BondAtom("Ni")])

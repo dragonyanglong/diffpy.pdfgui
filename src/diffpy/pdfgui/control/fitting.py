@@ -16,6 +16,7 @@
 from __future__ import print_function
 
 import pickle
+import re
 import threading
 import time
 
@@ -902,13 +903,38 @@ class Fitting(Organizer):
     def _formatCMIResults(self):
         """Return a printable CMI fit summary."""
         try:
-            return str(FitResults(self.cmirecipe))
+            return self._sortCMIVariables(str(FitResults(self.cmirecipe)))
         except (IndexError, ValueError):
             lines = ["FitResults summary unavailable for this CMI recipe.", "Refined parameters:"]
             for idx in sorted(self.parameters):
                 par = self.parameters[idx]
                 lines.append("  %s = %s" % (idx, par.refined))
             return "\n".join(lines) + "\n"
+
+    @staticmethod
+    def _sortCMIVariables(text):
+        """Sort varN lines by numeric N while preserving other output."""
+        varline = re.compile(r"^(var(\d+)\s+.*)$")
+        lines = text.splitlines()
+        sorted_lines = []
+        block = []
+
+        def flushBlock():
+            if block:
+                sorted_lines.extend(line for _, line in sorted(block))
+                del block[:]
+
+        for line in lines:
+            match = varline.match(line)
+            if match:
+                block.append((int(match.group(2)), line))
+            else:
+                flushBlock()
+                sorted_lines.append(line)
+        flushBlock()
+
+        newline = "\n" if text.endswith("\n") else ""
+        return "\n".join(sorted_lines) + newline
 
     def refine_step(self):
         """Run a single step of the fit.
