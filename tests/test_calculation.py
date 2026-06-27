@@ -88,6 +88,38 @@ class TestCalculation(unittest.TestCase):
             self.assertNotEqual(0.0, calc.Gcalc[0])
         return
 
+    def test_calculate_populates_cmi_output(self):
+        """Check Calculation.calculate() records CMI output text."""
+        control = PDFGuiControl()
+        fit = control.newFitting("fit")
+        control.loadStructure(fit, "tests/testdata/Ni.stru")
+        calc = control.newCalculation(fit, "calc_output")
+        calc.qmax = 20.0
+        calc.setRGrid(1.0, 0.1, 5.0)
+        calc.calculate()
+
+        self.assertIn("CMI RESULTS", calc.cmiresults)
+        self.assertIn("Allocated PDF data set 1  (r = 1 to 5 A, 40 points) ...", calc.cmiresults)
+        self.assertIn("Calculating PDF ...", calc.cmiresults)
+        self.assertIn("END OF CMI RESULTS", calc.cmiresults)
+        return
+
+    def test_start_exposes_calculation_cmi_output(self):
+        """Check PDFGuiControl.start() exposes calculation output."""
+        control = PDFGuiControl()
+        fit = control.newFitting("fit")
+        control.loadStructure(fit, "tests/testdata/Ni.stru")
+        calc = control.newCalculation(fit, "calc_output")
+        calc.qmax = 20.0
+        calc.setRGrid(1.0, 0.1, 5.0)
+
+        control.start([calc])
+
+        self.assertIn("CMI RESULTS", control.getCMIOutput())
+        control.resetCMIOutput()
+        self.assertIsNone(calc.cmiresults)
+        return
+
     def test_xyz_structure_defaults_to_debye_calculation(self):
         """Check xyz structures default new calculations to DebyePDF."""
         control = PDFGuiControl()

@@ -78,6 +78,7 @@ class Calculation(PDFComponent):
         self.qbroad = 0.0
         self.spdiameter = None
         self.dscale = 1.0
+        self.cmiresults = None
         return
 
     def _getStrId(self):
@@ -224,8 +225,21 @@ class Calculation(PDFComponent):
         for i in range(len(self.owner.strucs)):
             gsum += g_list[i]
         self.Gcalc = gsum.tolist()
+        self.cmiresults = self._formatCMIResults()
 
         return
+
+    def _formatCMIResults(self):
+        """Return CMI calculation status text for the GUI output panel."""
+        lines = [
+            "=============================== CMI RESULTS ==================================",
+            " Allocated PDF data set 1  (r = %.6g to %.6g A, %i points) ..."
+            % (self.rmin, self.rmax, len(self.rcalc)),
+            " Calculating PDF ...",
+            "============================ END OF CMI RESULTS ==============================",
+            "",
+        ]
+        return "\n".join(lines) + "\n"
 
     def write(self, filename):
         """Write this calculated PDF to a file.

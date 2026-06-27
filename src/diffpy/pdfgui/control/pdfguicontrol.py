@@ -53,6 +53,7 @@ class PDFGuiControl:
         # Queue stuff
         self.fittingQueue = []
         self.currentFitting = None
+        self.currentCalculation = None
         self.queueManager = PDFGuiControl.QueueManager(self)
         # self.startQueue()
 
@@ -495,6 +496,7 @@ class PDFGuiControl:
         # only add calcs which is not in fits, because fits will automatically run calcs under it anyway
         calcs = [ID for ID in IDlist if isinstance(ID, Calculation) and ID.owner not in fits]
         for calc in calcs:
+            self.currentCalculation = calc
             calc.start()
         self.enqueue(fits)
 
@@ -523,14 +525,17 @@ class PDFGuiControl:
 
     def getCMIOutput(self):
         """Get the output from the CMI engine."""
-        txt = None
-        if self.currentFitting:
-            if self.currentFitting.cmiresults:
-                txt = self.currentFitting.cmiresults
-        return txt
+        if self.currentFitting and self.currentFitting.cmiresults:
+            return self.currentFitting.cmiresults
+        if self.currentCalculation and self.currentCalculation.cmiresults:
+            return self.currentCalculation.cmiresults
+        return None
 
     def resetCMIOutput(self):
-        self.currentFitting.cmiresults = None
+        if self.currentFitting and self.currentFitting.cmiresults:
+            self.currentFitting.cmiresults = None
+        if self.currentCalculation and self.currentCalculation.cmiresults:
+            self.currentCalculation.cmiresults = None
         return
 
 _pdfguicontrol = None
