@@ -28,6 +28,8 @@ from diffpy.pdfgui.utils import numericStringSort
 
 
 class PlotPanel(wx.Panel, PDFPanel):
+    NUMERIC_TEXTCTRL_SIZE = (90, -1)
+
     def __init__(self, *args, **kwds):
         PDFPanel.__init__(self)
         # begin wxGlade: PlotPanel.__init__
@@ -89,6 +91,7 @@ class PlotPanel(wx.Panel, PDFPanel):
     def __customProperties(self):
         """Custom Properties go here."""
         self.yDataList.InsertColumn(0, "Y data")
+        self.offsetTextCtrl.SetMinSize(self.NUMERIC_TEXTCTRL_SIZE)
         self.offsetTextCtrl.SetValidator(TextValidator(FLOAT_ONLY, allowNeg=True))
 
         # Define tooltips.

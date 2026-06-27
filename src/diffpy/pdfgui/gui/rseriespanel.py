@@ -24,6 +24,8 @@ from diffpy.pdfgui.gui.wxextensions.validators import FLOAT_ONLY, TextValidator
 
 
 class RSeriesPanel(wx.Panel, PDFPanel):
+    NUMERIC_TEXTCTRL_SIZE = (90, -1)
+
     def __init__(self, *args, **kwds):
         PDFPanel.__init__(self)
         # begin wxGlade: RSeriesPanel.__init__
@@ -117,9 +119,16 @@ class RSeriesPanel(wx.Panel, PDFPanel):
         for var in self.ctrlMap:
             setattr(self, var, None)
 
+        self._setNumericTextCtrlSizes()
         for ctrlname in self.ctrlMap.values():
             textCtrl = getattr(self, ctrlname)
             textCtrl.SetValidator(TextValidator(FLOAT_ONLY))
+        return
+
+    def _setNumericTextCtrlSizes(self):
+        """Set consistent widths for numeric text controls."""
+        for ctrlname in self.ctrlMap.values():
+            getattr(self, ctrlname).SetMinSize(self.NUMERIC_TEXTCTRL_SIZE)
         return
 
     def onOK(self, event):  # wxGlade: RSeriesPanel.<event_handler>
