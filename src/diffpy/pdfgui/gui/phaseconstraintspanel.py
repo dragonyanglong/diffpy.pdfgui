@@ -32,6 +32,8 @@ from diffpy.utils.wx import gridutils
 
 
 class PhaseConstraintsPanel(wx.Panel, PDFPanel):
+    NUMERIC_TEXTCTRL_SIZE = (90, -1)
+
     def __init__(self, *args, **kwds):
         PDFPanel.__init__(self)
         # begin wxGlade: PhaseConstraintsPanel.__init__
@@ -230,6 +232,11 @@ class PhaseConstraintsPanel(wx.Panel, PDFPanel):
             "textCtrlSratio",
             "textCtrlSpdiameter",
         ]
+        self._numericTextCtrls = self._textctrls + [
+            "textCtrlRcut",
+            "textCtrlStepcut",
+        ]
+        self._setNumericTextCtrlSizes()
         self._row = 0
         self._col = 0
         self._focusedText = None
@@ -296,6 +303,12 @@ class PhaseConstraintsPanel(wx.Panel, PDFPanel):
         self.textCtrlRcut.Hide()
         self.labelStepcut.Hide()
         self.textCtrlStepcut.Hide()
+        return
+
+    def _setNumericTextCtrlSizes(self):
+        """Set consistent widths for numeric text controls."""
+        for tname in self._numericTextCtrls:
+            getattr(self, tname).SetMinSize(self.NUMERIC_TEXTCTRL_SIZE)
         return
 
     # Create the onTextCtrlKey event handler from textCtrlAsGridCell from

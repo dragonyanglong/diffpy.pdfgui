@@ -61,6 +61,23 @@ class TestPhaseConfigurePanel(GUITestCase):
         self.assertEqual("@1", tooltiptext(panel.textCtrlA))
         return
 
+    def test_phase_numeric_textctrl_widths(self):
+        "check phase notebook numeric text boxes use uniform width"
+        nb = self.frame.rightPanel.notebook_phase
+
+        panel = nb.GetPage(0)
+        widths = {getattr(panel, name).GetMinSize().width for name in panel.lConstraintsMap}
+        self.assertEqual({panel.NUMERIC_TEXTCTRL_SIZE[0]}, widths)
+
+        panel = nb.GetPage(1)
+        widths = {getattr(panel, name).GetMinSize().width for name in panel._numericTextCtrls}
+        self.assertEqual({panel.NUMERIC_TEXTCTRL_SIZE[0]}, widths)
+
+        panel = nb.GetPage(2)
+        widths = {getattr(panel, name).GetMinSize().width for name in panel._numericTextCtrls}
+        self.assertEqual({panel.NUMERIC_TEXTCTRL_SIZE[0]}, widths)
+        return
+
     def test_xyz_phase_lattice_is_read_only(self):
         "check xyz phase lattice controls and Cartesian coordinates"
         tree = self.frame.treeCtrlMain

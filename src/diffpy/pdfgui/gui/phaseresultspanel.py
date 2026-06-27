@@ -28,6 +28,8 @@ from diffpy.pdfgui.gui.wxextensions.autowidthlabelsgrid import AutoWidthLabelsGr
 class PhaseResultsPanel(wx.Panel, PDFPanel):
     """GUI Panel, holds phase (structure) related constraints."""
 
+    NUMERIC_TEXTCTRL_SIZE = (90, -1)
+
     def __init__(self, *args, **kwds):
         PDFPanel.__init__(self)
         # begin wxGlade: PhaseResultsPanel.__init__
@@ -207,8 +209,30 @@ class PhaseResultsPanel(wx.Panel, PDFPanel):
         self.structure = None
         self.constraints = {}
         self.results = None
+        self._numericTextCtrls = [
+            "textCtrlA",
+            "textCtrlB",
+            "textCtrlC",
+            "textCtrlAlpha",
+            "textCtrlBeta",
+            "textCtrlGamma",
+            "textCtrlScaleFactor",
+            "textCtrlDelta1",
+            "textCtrlDelta2",
+            "textCtrlSpdiameter",
+            "textCtrlSratio",
+            "textCtrlRcut",
+            "textCtrlStepcut",
+        ]
+        self._setNumericTextCtrlSizes()
         # Define tooltips.
         self.setToolTips(tooltips.phasepanel)
+        return
+
+    def _setNumericTextCtrlSizes(self):
+        """Set consistent widths for numeric text controls."""
+        for tname in self._numericTextCtrls:
+            getattr(self, tname).SetMinSize(self.NUMERIC_TEXTCTRL_SIZE)
         return
 
     def _cache(self):

@@ -42,6 +42,8 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         _col            -- column, where rightclick occurred
     """
 
+    NUMERIC_TEXTCTRL_SIZE = (90, -1)
+
     def __init__(self, *args, **kwds):
         PDFPanel.__init__(self)
         # begin wxGlade: PhaseConfigurePanel.__init__
@@ -269,6 +271,7 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
             "textCtrlBeta",
             "textCtrlGamma",
         )
+        self._setNumericTextCtrlSizes()
 
         # bind onSetFocus onKillFocus events to text controls
         for tname in self.lConstraintsMap:
@@ -290,6 +293,12 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
 
         # catch key events and apply them to the grid
         self.Bind(wx.EVT_KEY_DOWN, self.onKey)
+        return
+
+    def _setNumericTextCtrlSizes(self):
+        """Set consistent widths for numeric text controls."""
+        for tname in self.lConstraintsMap:
+            getattr(self, tname).SetMinSize(self.NUMERIC_TEXTCTRL_SIZE)
         return
 
     # Create the onTextCtrlKey event handler from textCtrlAsGridCell from
