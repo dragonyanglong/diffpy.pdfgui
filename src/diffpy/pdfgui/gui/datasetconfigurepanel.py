@@ -25,6 +25,8 @@ from diffpy.pdfgui.gui.wxextensions.validators import FLOAT_ONLY, TextValidator
 
 
 class DataSetConfigurePanel(wx.Panel, PDFPanel):
+    NUMERIC_TEXTCTRL_SIZE = (90, -1)
+
     def __init__(self, *args, **kwds):
         PDFPanel.__init__(self)
         # begin wxGlade: DataSetConfigurePanel.__init__
@@ -261,6 +263,7 @@ class DataSetConfigurePanel(wx.Panel, PDFPanel):
             textCtrl.SetName(key)
             textCtrl.SetValidator(TextValidator(FLOAT_ONLY))
         self.textCtrlFitStep.SetValidator(TextValidator(FLOAT_ONLY))
+        self._setNumericTextCtrlSizes()
 
         # Setup the event code.
         for ctrlName in self.ctrlMap.values():
@@ -283,6 +286,20 @@ class DataSetConfigurePanel(wx.Panel, PDFPanel):
 
         # For blocked text controls.
         self.message = "This variable is constrained. Edit the associated parameter."
+        return
+
+    def _setNumericTextCtrlSizes(self):
+        """Keep numeric input boxes aligned independent of their text."""
+        names = set(self.ctrlMap.values())
+        names.update(
+            [
+                "textCtrlDataStep",
+                "textCtrlFitStep",
+                "textCtrlQmax",
+            ]
+        )
+        for name in names:
+            getattr(self, name).SetMinSize(self.NUMERIC_TEXTCTRL_SIZE)
         return
 
     # Create the onTextCtrlKey event handler from textCtrlAsGridCell from

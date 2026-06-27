@@ -88,6 +88,16 @@ class TestDataSetPanel(GUITestCase):
         self.assertEqual("@100", tooltiptext(panel.textCtrlScaleFactor))
         return
 
+    def test_configure_numeric_textctrl_widths(self):
+        "check DataSetConfigurePanel numeric text boxes use uniform width"
+        self._selectpage(0)
+        panel = self.pconfigure
+        names = set(panel.ctrlMap.values())
+        names.update(["textCtrlDataStep", "textCtrlFitStep", "textCtrlQmax"])
+        widths = {getattr(panel, name).GetMinSize().width for name in names}
+        self.assertEqual({panel.NUMERIC_TEXTCTRL_SIZE[0]}, widths)
+        return
+
     def test_onSampling(self):
         "check DataSetConfigurePanel.onSampling method"
         self._selectpage(0)
