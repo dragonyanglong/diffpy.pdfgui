@@ -82,6 +82,9 @@ class Fitting(Organizer):
     RUNNING = 1 << 10
     PAUSED = 1 << 11
 
+    BOND_LENGTH_HEADER = "=======Calculate Bond Length========="
+    BOND_ANGLE_HEADER = "=======Calculate Bond Angle========="
+
     class Worker(threading.Thread):
         """Worker is the daemon thread of fitting."""
 
@@ -547,6 +550,35 @@ class Fitting(Organizer):
         if not self.cmiresults.endswith("\n"):
             self.cmiresults += "\n"
 
+    def _formatBondAtom(self, atom, index):
+        """Return atom label used in bond calculation output."""
+        return "%s (#%i)" % (atom.element, index)
+
+    def _formatBondLengthLine(self, atom_i, index_i, atom_j, index_j, value):
+        """Return one legacy-style bond length output line."""
+        return "   %-10s -   %-10s =   %.6g A" % (
+            self._formatBondAtom(atom_i, index_i),
+            self._formatBondAtom(atom_j, index_j),
+            value,
+        )
+
+    def _formatBondAngleLine(self, atom_i, index_i, atom_j, index_j, atom_k, index_k, value):
+        """Return one legacy-style bond angle output line."""
+        return "   %-10s -   %-10s -   %-10s =   %.6g degrees" % (
+            self._formatBondAtom(atom_i, index_i),
+            self._formatBondAtom(atom_j, index_j),
+            self._formatBondAtom(atom_k, index_k),
+            value,
+        )
+
+    def _formatBondPairType(self, atomtype):
+        """Return atom type label used in legacy bond headers."""
+        return "All" if atomtype.upper() == "ALL" else atomtype
+
+    def _matchesBondType(self, atom, atomtype):
+        """Return True when atom matches a requested bond type."""
+        return atomtype.upper() == "ALL" or atom.element == atomtype
+
     def outputBondAngle(self, struc, i, j, k):
         """Output bond angle defined by atoms i, j, k. The angle is
         calculated using the shortest lengths ji and jk with respect to
@@ -565,8 +597,14 @@ class Fitting(Organizer):
             value = struc.angle(i - 1, j - 1, k - 1)
             atoms = (struc[i - 1], struc[j - 1], struc[k - 1])
             self._appendCMIOutput(
-                "Bond angle %s%d-%s%d-%s%d = %.6g degrees\n"
-                % (atoms[0].element, i, atoms[1].element, j, atoms[2].element, k, value)
+                "\n".join(
+                    [
+                        self.BOND_ANGLE_HEADER,
+                        "Bond angle for current phase :",
+                        self._formatBondAngleLine(atoms[0], i, atoms[1], j, atoms[2], k, value),
+                    ]
+                )
+                + "\n"
             )
         except (IndexError, ValueError) as error:
             raise ControlValueError(str(error))
@@ -592,7 +630,14 @@ class Fitting(Organizer):
             value = struc.distance(i - 1, j - 1)
             atoms = (struc[i - 1], struc[j - 1])
             self._appendCMIOutput(
-                "Bond length %s%d-%s%d = %.6g A\n" % (atoms[0].element, i, atoms[1].element, j, value)
+                "\n".join(
+                    [
+                        self.BOND_LENGTH_HEADER,
+                        "Bond length for current phase :",
+                        self._formatBondLengthLine(atoms[0], i, atoms[1], j, value),
+                    ]
+                )
+                + "\n"
             )
         except (IndexError, ValueError) as error:
             raise ControlValueError(str(error))
@@ -619,21 +664,21 @@ class Fitting(Organizer):
             self._configureBondCalculation(struc)
             a1 = a1.strip()
             a2 = a2.strip()
-            lines = ["Bond lengths %s-%s in %.6g..%.6g A:" % (a1, a2, lb, ub)]
+            lines = [
+                self.BOND_LENGTH_HEADER,
+                "(%s,%s) bond lengths in [%.6gA,%.6gA] for current phase :"
+                % (self._formatBondPairType(a1), self._formatBondPairType(a2), lb, ub),
+            ]
             for i, atom_i in enumerate(struc):
-                if a1.upper() != "ALL" and atom_i.element != a1:
+                if not self._matchesBondType(atom_i, a1):
                     continue
                 for j, atom_j in enumerate(struc):
-                    if i == j:
-                        continue
-                    if a2.upper() != "ALL" and atom_j.element != a2:
+                    if not self._matchesBondType(atom_j, a2):
                         continue
                     value = struc.distance(i, j)
                     if lb <= value <= ub:
-                        lines.append(
-                            "  %s%d-%s%d = %.6g A" % (atom_i.element, i + 1, atom_j.element, j + 1, value)
-                        )
-            if len(lines) == 1:
+                        lines.append(self._formatBondLengthLine(atom_i, i + 1, atom_j, j + 1, value))
+            if len(lines) == 2:
                 lines.append("  no matching pairs")
             self._appendCMIOutput("\n".join(lines) + "\n")
         except ValueError as error:

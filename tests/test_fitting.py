@@ -11,6 +11,19 @@ from diffpy.pdfgui.control.fitting import Fitting
 from diffpy.pdfgui.control.pdfguicontrol import PDFGuiControl
 
 
+class BondAtom(object):
+    def __init__(self, element):
+        self.element = element
+
+
+class BondStructure(list):
+    def distance(self, i, j):
+        return abs(i - j) * 2.5
+
+    def angle(self, i, j, k):
+        return 109.5
+
+
 def make_ni_fit(name="fit"):
     control = PDFGuiControl()
     fitting = control.newFitting(name)
@@ -26,6 +39,55 @@ def configure_with_parameter_values(fitting, values):
     fitting.getServer()
     fitting.configure()
     fitting.cmirecipe.residual(fitting.cmirecipe.values)
+
+
+def make_bond_fitting():
+    fitting = Fitting("bond-output")
+    fitting._configureBondCalculation = lambda struc: None
+    return fitting
+
+
+def test_outputBondLengthTypes_uses_legacy_output_format():
+    fitting = make_bond_fitting()
+    structure = BondStructure([BondAtom("Ni"), BondAtom("Ni")])
+
+    fitting.outputBondLengthTypes(structure, "All", "All", 0, 6)
+
+    lines = fitting.cmiresults.splitlines()
+    assert lines[:2] == [
+        "=======Calculate Bond Length=========",
+        "(All,All) bond lengths in [0A,6A] for current phase :",
+    ]
+    assert "   Ni (#1)    -   Ni (#1)    =   0 A" in lines
+    assert "   Ni (#1)    -   Ni (#2)    =   2.5 A" in lines
+
+
+def test_outputBondLengthAtoms_uses_legacy_output_format():
+    fitting = make_bond_fitting()
+    structure = BondStructure([BondAtom("Ni"), BondAtom("Ni")])
+
+    fitting.outputBondLengthAtoms(structure, 1, 2)
+
+    lines = fitting.cmiresults.splitlines()
+    assert lines[:2] == [
+        "=======Calculate Bond Length=========",
+        "Bond length for current phase :",
+    ]
+    assert lines[2] == "   Ni (#1)    -   Ni (#2)    =   2.5 A"
+
+
+def test_outputBondAngle_uses_legacy_output_format():
+    fitting = make_bond_fitting()
+    structure = BondStructure([BondAtom("Ni"), BondAtom("Ni"), BondAtom("Ni")])
+
+    fitting.outputBondAngle(structure, 1, 2, 3)
+
+    lines = fitting.cmiresults.splitlines()
+    assert lines[:2] == [
+        "=======Calculate Bond Angle=========",
+        "Bond angle for current phase :",
+    ]
+    assert lines[2] == "   Ni (#1)    -   Ni (#2)    -   Ni (#3)    =   109.5 degrees"
 
 
 def test_refine_step_populates_cmi_results_and_curves():
