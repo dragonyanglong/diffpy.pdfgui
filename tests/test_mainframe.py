@@ -57,6 +57,14 @@ class TestMainFrame(GUITestCase):
         self.frame.disableMainMenuItems()
         return
 
+    def test_toolbar_panel_is_visible(self):
+        "check toolbar is docked as its own top panel"
+        pane = self.frame.auiManager.GetPane("toolBarPanel")
+        self.assertTrue(pane.IsOk())
+        self.assertTrue(pane.IsShown())
+        self.assertIs(self.frame.toolBar.GetParent(), self.frame.toolBarPanel)
+        return
+
     def test_updateFittingOutput(self):
         "check MainFrame._updateFittingOutput method"
         class FittingOutput(object):

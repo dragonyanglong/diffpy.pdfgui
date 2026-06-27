@@ -648,8 +648,10 @@ class MainFrame(wx.Frame):
 
     def __setupToolBar(self):
         """This sets up the tool bar in the parent window."""
-        self.toolBar = self.CreateToolBar()
+        self.toolBarPanel = wx.Panel(self, wx.ID_ANY)
+        self.toolBar = wx.ToolBar(self.toolBarPanel, wx.ID_ANY, style=wx.TB_HORIZONTAL | wx.NO_BORDER)
         size = (16, 16)
+        self.toolBar.SetToolBitmapSize(size)
         bitmap = wx.ArtProvider.GetBitmap(wx.ART_NEW, wx.ART_TOOLBAR, size)
         self.toolBar.AddTool(
             self.newId,
@@ -717,6 +719,26 @@ class MainFrame(wx.Frame):
             "Plot PDF or structure",
         )
         self.toolBar.Realize()
+        sizer = wx.BoxSizer(wx.HORIZONTAL)
+        sizer.Add(self.toolBar, 0, wx.ALIGN_CENTER_VERTICAL | wx.LEFT, 4)
+        sizer.Add((0, 0), 1, wx.EXPAND, 0)
+        self.toolBarPanel.SetSizer(sizer)
+        self.auiManager.AddPane(
+            self.toolBarPanel,
+            wx.aui.AuiPaneInfo()
+            .Name("toolBarPanel")
+            .Top()
+            .Layer(10)
+            .ToolbarPane()
+            .CaptionVisible(False)
+            .PaneBorder(False)
+            .Gripper(False)
+            .Movable(False)
+            .Floatable(False)
+            .DockFixed()
+            .BestSize(wx.Size(-1, 42))
+            .MinSize(wx.Size(-1, 42)),
+        )
         return
 
     def __customBindings(self):
@@ -997,6 +1019,7 @@ class MainFrame(wx.Frame):
             from diffpy.pdfgui.gui.windowperspective import default
 
             self.auiManager.LoadPerspective(default)
+        self._showToolBarPane()
 
         # Load the window dimensions
         w = 800
@@ -1016,6 +1039,13 @@ class MainFrame(wx.Frame):
             viewer = structureviewer.getStructureViewer()
             viewer.setConfig(viewerconfig)
 
+        return
+
+    def _showToolBarPane(self):
+        """Keep the toolbar panel docked as a fixed top pane."""
+        pane = self.auiManager.GetPane("toolBarPanel")
+        if pane.IsOk():
+            pane.Show().Top().Layer(10).BestSize(wx.Size(-1, 42)).MinSize(wx.Size(-1, 42))
         return
 
     def updateConfiguration(self):
@@ -1990,6 +2020,7 @@ class MainFrame(wx.Frame):
         from diffpy.pdfgui.gui.windowperspective import default
 
         self.auiManager.LoadPerspective(default)
+        self._showToolBarPane()
         self.auiManager.Update()
         return
 
