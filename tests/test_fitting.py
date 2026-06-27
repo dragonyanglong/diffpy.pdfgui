@@ -136,7 +136,42 @@ def test_refine_step_populates_cmi_results_and_curves():
     assert structure.refined is not None
     assert structure.refined.lattice.a == pytest.approx(fitting.parameters[1].refined)
     assert "CMI RESULTS" in fitting.cmiresults
+    assert "CMI REFINEMENT RESULTS" in fitting.res
+    assert "PHASES" in fitting.res
+    assert "DATA SETS" in fitting.res
+    assert "PARAMETERS" in fitting.res
+    assert "=============================== CMI RESULTS" not in fitting.res
     assert fitting.snapshots
+
+
+def test_results_summary_reports_pc_relative_phase_content():
+    control, fitting, _, dataset = make_ni_fit("cmi-fit-multiphase-results")
+    control.loadStructure(fitting, datafile("Ni.stru"), name="Ni second")
+    dataset.fitrmax = 5.0
+    dataset.pctype = "PC"
+
+    fitting.getServer()
+    fitting.configure()
+    assert fitting.refine_step() is True
+
+    assert "RELATIVE PHASE CONTENT" in fitting.res
+    assert "atoms        unit cells   mass" in fitting.res
+    assert "Phase 1  : 0.50000000   0.50000000   0.50000000" in fitting.res
+    assert "Phase 2  : 0.50000000   0.50000000   0.50000000" in fitting.res
+
+
+def test_results_summary_skips_relative_phase_content_for_debye_pdf():
+    control, fitting, _, dataset = make_ni_fit("cmi-fit-dpc-results")
+    control.loadStructure(fitting, datafile("Ni.stru"), name="Ni second")
+    dataset.fitrmax = 5.0
+    dataset.pctype = "DPC"
+
+    fitting.getServer()
+    fitting.configure()
+    assert fitting.refine_step() is True
+
+    assert "Calculator         : DebyePDF" in fitting.res
+    assert "RELATIVE PHASE CONTENT" not in fitting.res
 
 
 def test_refine_step_honors_fixed_parameters():

@@ -20,6 +20,8 @@ import re
 import threading
 import time
 
+from periodictable import elements
+
 from diffpy.pdfgui.control.controlerrors import ControlError, ControlStatusError, ControlValueError
 from diffpy.pdfgui.control.organizer import Organizer
 from diffpy.pdfgui.control.pdffitsharp import apply_pdffit_sharpness
@@ -954,6 +956,242 @@ class Fitting(Organizer):
         """Format CMI output numbers without scientific notation."""
         return "%.8f" % float(value)
 
+    def _formatResultSummary(self):
+        """Return a concise PDFgui result summary for the Results tab."""
+        lines = [
+            "CMI REFINEMENT RESULTS",
+            "",
+            "PHASES",
+            "------------------------------------------------------------------------------",
+        ]
+        lines.extend(self._formatPhaseResults())
+        lines.extend(["", "DATA SETS", "------------------------------------------------------------------------------"])
+        lines.extend(self._formatDataSetResults())
+        phase_content = self._formatRelativePhaseContent()
+        if phase_content:
+            lines.extend(["", "RELATIVE PHASE CONTENT", "------------------------------------------------------------------------------"])
+            lines.extend(phase_content)
+        lines.extend(["", "PARAMETERS", "------------------------------------------------------------------------------"])
+        lines.extend(self._formatParameterResults())
+        lines.extend(["", "REFINEMENT", "------------------------------------------------------------------------------"])
+        lines.extend(self._formatRefinementResults())
+        return "\n".join(lines) + "\n"
+
+    def _formatPhaseResults(self):
+        """Return phase-specific result summary lines."""
+        lines = []
+        for idx, struc in enumerate(self.strucs, start=1):
+            refined = struc.refined or struc.initial
+            lines.append("Phase %i : %s" % (idx, struc.name))
+            lines.append("  Scale factor       : %s" % self._formatCMINumber(refined.getvar("pscale")))
+            lines.append("  Particle diameter  : %s" % self._formatApplied(refined.getvar("spdiameter")))
+            lines.append("  Step cutoff        : %s" % self._formatApplied(refined.getvar("stepcut")))
+            lines.append(
+                "  delta1 / delta2    : %s / %s"
+                % (self._formatCMINumber(refined.getvar("delta1")), self._formatCMINumber(refined.getvar("delta2")))
+            )
+            lines.append(
+                "  sratio / rcut      : %s / %s"
+                % (self._formatCMINumber(refined.getvar("sratio")), self._formatCMINumber(refined.getvar("rcut")))
+            )
+            lines.append(
+                "  Lattice            : %s %s %s %s %s %s"
+                % tuple(self._formatCMINumber(refined.getvar("lat(%i)" % i)) for i in range(1, 7))
+            )
+            lines.append("  Atom positions and occupancies:")
+            for atom in refined:
+                lines.append(
+                    "    %-4s %s %s %s %s"
+                    % (
+                        atom.element,
+                        self._formatCMINumber(atom.xyz[0]),
+                        self._formatCMINumber(atom.xyz[1]),
+                        self._formatCMINumber(atom.xyz[2]),
+                        self._formatCMINumber(atom.occupancy),
+                    )
+                )
+            lines.append("  Temperature factors:")
+            for atom in refined:
+                lines.append(
+                    "    %-4s %s %s %s"
+                    % (
+                        atom.element,
+                        self._formatCMINumber(atom.U[0, 0]),
+                        self._formatCMINumber(atom.U[1, 1]),
+                        self._formatCMINumber(atom.U[2, 2]),
+                    )
+                )
+            if idx != len(self.strucs):
+                lines.append("")
+        return lines
+
+    def _formatDataSetResults(self):
+        """Return dataset-specific result summary lines."""
+        lines = []
+        for idx, dataset in enumerate(self.datasets, start=1):
+            lines.append("Data set %i : %s" % (idx, dataset.name))
+            lines.append(
+                "  Data range         : %s to %s"
+                % (self._formatOptionalNumber(dataset.rmin), self._formatOptionalNumber(dataset.rmax))
+            )
+            lines.append(
+                "  Fit range          : %s to %s"
+                % (self._formatOptionalNumber(dataset.fitrmin), self._formatOptionalNumber(dataset.fitrmax))
+            )
+            if dataset.rcalc:
+                lines.append(
+                    "  Calculated range   : %s to %s (%i points)"
+                    % (
+                        self._formatCMINumber(dataset.rcalc[0]),
+                        self._formatCMINumber(dataset.rcalc[-1]),
+                        len(dataset.rcalc),
+                    )
+                )
+            if dataset.crw:
+                lines.append("  Rw                 : %s" % self._formatCMINumber(dataset.crw[-1]))
+            lines.append("  Radiation          : %s" % ("X-ray" if dataset.stype == "X" else "Neutron"))
+            lines.append("  Calculator         : %s" % ("PDF" if dataset.pctype == "PC" else "DebyePDF"))
+            lines.append(
+                "  qmax / qdamp       : %s / %s"
+                % (self._formatCMINumber(dataset.qmax), self._formatCMINumber(dataset.refined.get("qdamp", dataset.qdamp)))
+            )
+            lines.append(
+                "  qbroad / scale     : %s / %s"
+                % (
+                    self._formatCMINumber(dataset.refined.get("qbroad", dataset.qbroad)),
+                    self._formatCMINumber(dataset.refined.get("dscale", dataset.dscale)),
+                )
+            )
+            lines.append("  Selected pairs:")
+            for sidx, struc in enumerate(self.strucs, start=1):
+                lines.append("    Phase %i : %s" % (sidx, struc.getSelectedPairs()))
+            if idx != len(self.datasets):
+                lines.append("")
+        return lines
+
+    def _formatRelativePhaseContent(self):
+        """Return relative phase content lines for PC fits."""
+        if len(self.strucs) < 2 or any(dataset.pctype != "PC" for dataset in self.datasets):
+            return []
+
+        atom_weights = []
+        unit_cell_weights = []
+        mass_weights = []
+        for idx, struc in enumerate(self.strucs):
+            refined = struc.refined or struc.initial
+            phase_scale = max(self._phaseScale(idx, refined), 0.0)
+            natoms = sum(atom.occupancy for atom in refined) or 1.0
+            phase_mass = self._phaseMass(refined)
+            if phase_mass is None:
+                return []
+            atom_weights.append(phase_scale)
+            unit_cell_weights.append(phase_scale / natoms)
+            mass_weights.append(phase_scale * phase_mass / natoms)
+
+        atom_ratios = self._normalizeWeights(atom_weights)
+        unit_cell_ratios = self._normalizeWeights(unit_cell_weights)
+        mass_ratios = self._normalizeWeights(mass_weights)
+        if atom_ratios is None or unit_cell_ratios is None or mass_ratios is None:
+            return []
+
+        lines = ["          atoms        unit cells   mass"]
+        for idx, ratios in enumerate(zip(atom_ratios, unit_cell_ratios, mass_ratios), start=1):
+            lines.append(
+                "Phase %-3i: %-12s %-12s %s"
+                % tuple([idx] + [self._formatCMINumber(value) for value in ratios])
+            )
+        return lines
+
+    def _phaseScale(self, sidx, refined):
+        """Return the current phase scale for structure index sidx."""
+        for context in self._cmicontexts:
+            if sidx < len(context["generators"]):
+                return float(context["generators"][sidx]["phase_scale"].value)
+        return refined.getvar("pscale")
+
+    def _phaseMass(self, struc):
+        """Return total occupied atomic mass for a phase."""
+        mass = 0.0
+        for atom in struc:
+            try:
+                atomic_mass = elements.symbol(self._elementSymbol(atom.element)).mass
+            except ValueError:
+                return None
+            mass += atomic_mass * atom.occupancy
+        return mass
+
+    @staticmethod
+    def _elementSymbol(symbol):
+        """Return an element symbol in standard capitalization."""
+        symbol = symbol.strip()
+        return symbol[0].upper() + symbol[1:].lower()
+
+    @staticmethod
+    def _normalizeWeights(weights):
+        """Normalize positive weights, or return None when not possible."""
+        total = sum(weights)
+        if total <= 0.0:
+            return None
+        return [value / total for value in weights]
+
+    def _formatParameterResults(self):
+        """Return parameter result summary lines."""
+        labels = self._parameterLabels()
+        nfixed = sum(1 for par in self.parameters.values() if par.fixed)
+        nrefined = len(self.parameters) - nfixed
+        nconstraints = sum(len(struc.constraints) for struc in self.strucs)
+        nconstraints += sum(len(dataset.constraints) for dataset in self.datasets)
+        lines = [
+            "Constraints          : %i" % nconstraints,
+            "Refined parameters   : %i" % nrefined,
+            "Fixed parameters     : %i" % nfixed,
+            "",
+            "Refinement parameters:",
+        ]
+        if not self.parameters:
+            lines.append("  none")
+            return lines
+        for idx in sorted(self.parameters):
+            par = self.parameters[idx]
+            value = par.refined if par.refined is not None else par.initialValue()
+            label = labels.get(idx, "var%i" % idx)
+            fixed = " (fixed)" if par.fixed else ""
+            lines.append("  var%-4i %-28s : %s%s" % (idx, label, self._formatCMINumber(value), fixed))
+        return lines
+
+    def _parameterLabels(self):
+        """Return a parameter-index to PDFgui variable label mapping."""
+        labels = {}
+        for sidx, struc in enumerate(self.strucs, start=1):
+            for var, constraint in struc.constraints.items():
+                for pidx in self._parameterIndexesInFormula(constraint.formula):
+                    labels.setdefault(pidx, "Phase %i %s" % (sidx, var))
+        for didx, dataset in enumerate(self.datasets, start=1):
+            for var, constraint in dataset.constraints.items():
+                for pidx in self._parameterIndexesInFormula(constraint.formula):
+                    labels.setdefault(pidx, "Data set %i %s" % (didx, var))
+        return labels
+
+    @staticmethod
+    def _parameterIndexesInFormula(formula):
+        """Return sorted parameter indexes from a PDFgui constraint formula."""
+        return sorted(set(int(idx) for idx in re.findall(r"@(\d+)\b", formula)))
+
+    def _formatRefinementResults(self):
+        """Return final refinement summary lines."""
+        return [
+            "Iterations           : %i" % self.step,
+            "Rw                   : %s" % self._formatCMINumber(self.rw),
+        ]
+
+    def _formatApplied(self, value):
+        """Format an optional phase option."""
+        return self._formatCMINumber(value) if value else "not applied"
+
+    def _formatOptionalNumber(self, value):
+        """Format a number or an unavailable value."""
+        return self._formatCMINumber(value) if value is not None else "not available"
+
     def refine_step(self):
         """Run a single step of the fit.
 
@@ -990,7 +1228,7 @@ class Fitting(Organizer):
         self.cmiresults = "\n=============================== CMI RESULTS ==================================\n"
         self.cmiresults += self._formatCMIResults()
         self.cmiresults += "============================ END OF CMI RESULTS ==============================\n\n"
-        self.res = "* %s\n\n%s" % (time.ctime(), self.cmiresults)
+        self.res = "* %s\n\n%s" % (time.ctime(), self._formatResultSummary())
         self.__changeStatus(fitStatus=Fitting.DONE)
 
         return True
