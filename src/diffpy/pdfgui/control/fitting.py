@@ -20,12 +20,10 @@ import re
 import threading
 import time
 
-from periodictable import elements
-
 from diffpy.pdfgui.control.controlerrors import ControlError, ControlStatusError, ControlValueError
 from diffpy.pdfgui.control.organizer import Organizer
 from diffpy.pdfgui.control.pdffitsharp import apply_pdffit_sharpness
-from diffpy.pdfgui.utils import safeCPickleDumps
+from diffpy.pdfgui.utils import atomic_mass, safeCPickleDumps
 
 from diffpy.srfit.fitbase import FitContribution, FitRecipe, FitResults, Profile
 from diffpy.srfit.fitbase.parameter import ParameterAdapter
@@ -1114,17 +1112,11 @@ class Fitting(Organizer):
         mass = 0.0
         for atom in struc:
             try:
-                atomic_mass = elements.symbol(self._elementSymbol(atom.element)).mass
-            except ValueError:
+                element_mass = atomic_mass(atom.element)
+            except KeyError:
                 return None
-            mass += atomic_mass * atom.occupancy
+            mass += element_mass * atom.occupancy
         return mass
-
-    @staticmethod
-    def _elementSymbol(symbol):
-        """Return an element symbol in standard capitalization."""
-        symbol = symbol.strip()
-        return symbol[0].upper() + symbol[1:].lower()
 
     @staticmethod
     def _normalizeWeights(weights):

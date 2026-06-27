@@ -4,5 +4,4 @@ diffpy.srfit
 diffpy.srreal
 diffpy.structure
 diffpy.utils
-periodictable
 matplotlib
