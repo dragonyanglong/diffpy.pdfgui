@@ -20,6 +20,17 @@ from testutils import GUITestCase, datafile
 from diffpy.pdfgui.gui.mainframe import MainFrame
 
 
+class _TextCtrlEvent(object):
+    def __init__(self, textctrl):
+        self.textctrl = textctrl
+
+    def GetEventObject(self):
+        return self.textctrl
+
+    def Skip(self):
+        return
+
+
 class TestCalculationPanel(GUITestCase):
     @classmethod
     def setUpClass(cls):
@@ -69,6 +80,13 @@ class TestCalculationPanel(GUITestCase):
         "check CalculationPanel numeric text boxes use uniform width"
         widths = {getattr(self.panel, name).GetMinSize().width for name in self.panel.ctrlMap.values()}
         self.assertEqual({self.panel.NUMERIC_TEXTCTRL_SIZE[0]}, widths)
+        return
+
+    def test_qmin_textctrl_updates_calculation(self):
+        "check CalculationPanel records Qmin edits"
+        self.panel.textCtrlQmin.SetValue("1.25")
+        self.panel.onKillFocus(_TextCtrlEvent(self.panel.textCtrlQmin))
+        self.assertEqual(1.25, self.panel.calculation.qmin)
         return
 
     def test_xyz_calculation_defaults_to_debye_but_allows_pdf(self):

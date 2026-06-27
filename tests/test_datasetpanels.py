@@ -24,6 +24,17 @@ from diffpy.pdfgui.gui.mainframe import MainFrame
 # ----------------------------------------------------------------------------
 
 
+class _TextCtrlEvent(object):
+    def __init__(self, textctrl):
+        self.textctrl = textctrl
+
+    def GetEventObject(self):
+        return self.textctrl
+
+    def Skip(self):
+        return
+
+
 class TestDataSetPanel(GUITestCase):
     @classmethod
     def setUpClass(cls):
@@ -93,7 +104,7 @@ class TestDataSetPanel(GUITestCase):
         self._selectpage(0)
         panel = self.pconfigure
         names = set(panel.ctrlMap.values())
-        names.update(["textCtrlDataStep", "textCtrlFitStep", "textCtrlQmax"])
+        names.update(["textCtrlDataStep", "textCtrlFitStep", "textCtrlQmax", "textCtrlQmin"])
         widths = {getattr(panel, name).GetMinSize().width for name in names}
         self.assertEqual({panel.NUMERIC_TEXTCTRL_SIZE[0]}, widths)
         return
@@ -128,6 +139,9 @@ class TestDataSetPanel(GUITestCase):
         e = wx.FocusEvent(wx.EVT_KILL_FOCUS.typeId, panel.textCtrlQmax.Id)
         panel.textCtrlQmax.ProcessEvent(e)
         self.assertEqual(27, panel.configuration.qmax)
+        panel.textCtrlQmin.SetValue("1.5")
+        panel.onLoseFocus(_TextCtrlEvent(panel.textCtrlQmin))
+        self.assertEqual(1.5, panel.configuration.qmin)
         return
 
     def test_onPctype(self):

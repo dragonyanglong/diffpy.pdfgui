@@ -165,17 +165,17 @@ class DataSetConfigurePanel(wx.Panel, PDFPanel):
         self.textCtrlScaleFactor = wx.TextCtrl(self, wx.ID_ANY, "1.0")
         grid_sizer_1.Add(self.textCtrlScaleFactor, 0, wx.ALIGN_CENTER_VERTICAL, 0)
 
+        self.labelQmin = wx.StaticText(self, wx.ID_ANY, "Qmin", style=wx.ALIGN_RIGHT)
+        grid_sizer_1.Add(self.labelQmin, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.LEFT, 20)
+
+        self.textCtrlQmin = wx.TextCtrl(self, wx.ID_ANY, "0.0")
+        grid_sizer_1.Add(self.textCtrlQmin, 0, wx.ALIGN_CENTER_VERTICAL, 0)
+
         self.labelQmax = wx.StaticText(self, wx.ID_ANY, "Qmax", style=wx.ALIGN_RIGHT)
         grid_sizer_1.Add(self.labelQmax, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.LEFT, 20)
 
         self.textCtrlQmax = wx.TextCtrl(self, wx.ID_ANY, "25.0")
         grid_sizer_1.Add(self.textCtrlQmax, 0, wx.ALIGN_CENTER_VERTICAL, 0)
-
-        self.blank1_copy = wx.StaticText(self, wx.ID_ANY, "")
-        grid_sizer_1.Add(self.blank1_copy, 0, 0, 0)
-
-        self.blank1_copy_4 = wx.StaticText(self, wx.ID_ANY, "")
-        grid_sizer_1.Add(self.blank1_copy_4, 0, 0, 0)
 
         self.labelQdamp = wx.StaticText(self, wx.ID_ANY, "Qdamp", style=wx.ALIGN_RIGHT)
         grid_sizer_1.Add(self.labelQdamp, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.LEFT, 5)
@@ -250,6 +250,7 @@ class DataSetConfigurePanel(wx.Panel, PDFPanel):
             "rmin": "textCtrlDataFrom",
             "rmax": "textCtrlDataTo",
             "dscale": "textCtrlScaleFactor",
+            "qmin": "textCtrlQmin",
             "qdamp": "textCtrlQdamp",
             "qbroad": "textCtrlQbroad",
             "temperature": "textCtrlTemperature",
@@ -296,6 +297,7 @@ class DataSetConfigurePanel(wx.Panel, PDFPanel):
                 "textCtrlDataStep",
                 "textCtrlFitStep",
                 "textCtrlQmax",
+                "textCtrlQmin",
             ]
         )
         for name in names:

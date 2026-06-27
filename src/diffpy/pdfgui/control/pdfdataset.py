@@ -203,6 +203,11 @@ class PDFDataSet(PDFComponent):
         res = re.search(regexp, header, re.I)
         if res:
             self.qmax = float(res.groups()[0])
+        # qmin
+        regexp = r"\bqmin *= *(%(f)s)\b" % rx
+        res = re.search(regexp, header, re.I)
+        if res:
+            self.qmin = float(res.groups()[0])
         # qdamp
         regexp = r"\b(?:qdamp|qsig) *= *(%(f)s)\b" % rx
         res = re.search(regexp, header, re.I)
@@ -320,6 +325,8 @@ class PDFDataSet(PDFComponent):
         else:
             qmax_line = "qmax=%.2f" % self.qmax
         lines.append(qmax_line)
+        # qmin
+        lines.append("qmin=%g" % self.qmin)
         # qdamp
         lines.append("qdamp=%g" % self.qdamp)
         # qbroad
@@ -359,6 +366,7 @@ class PDFDataSet(PDFComponent):
             "dGobs",
             "stype",
             "qmax",
+            "qmin",
             "qdamp",
             "qbroad",
             "dscale",

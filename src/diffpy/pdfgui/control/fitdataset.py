@@ -299,6 +299,8 @@ class FitDataSet(PDFDataSet):
         # qmax
         if self.qmax:
             lines.append("qmax=%.2f" % self.qmax)
+        # qmin
+        lines.append("qmin=%g" % self.qmin)
         # qdamp
         lines.append("qdamp=%g" % self.refined["qdamp"])
         # qbroad

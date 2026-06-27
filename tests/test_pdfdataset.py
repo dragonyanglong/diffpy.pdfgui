@@ -58,6 +58,7 @@ class TestPDFDataSet(unittest.TestCase):
         fn_550K = datafile("550K.gr")
         self.pdfds.read(fn_550K)
         self.assertEqual("N", self.pdfds.stype)
+        self.assertEqual(2.0, self.pdfds.qmin)
         self.assertEqual(32.0, self.pdfds.qmax)
         # there are 2000 points in the file
         npts = len(self.pdfds.robs)
@@ -70,6 +71,7 @@ class TestPDFDataSet(unittest.TestCase):
         fx_Ni = datafile("Ni_2-8.chi.gr")
         self.pdfds.read(fx_Ni)
         self.assertEqual("X", self.pdfds.stype)
+        self.assertEqual(1.0, self.pdfds.qmin)
         self.assertEqual(40.0, self.pdfds.qmax)
         # there are 2000 points in the file
         npts = len(self.pdfds.robs)

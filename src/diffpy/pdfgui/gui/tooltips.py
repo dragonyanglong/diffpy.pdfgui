@@ -47,6 +47,8 @@ datasetconfigurepanel = {
     "textCtrlFitStep": "Step size in the fit",  # TextCtrl
     #    'labelScaleFactor'    : '', # StaticText "Scale Factor"
     "textCtrlScaleFactor": "Data scale factor",  # TextCtrl
+    #    'labelQmin'           : '', # StaticText "Qmin"
+    "textCtrlQmin": "Lower limit used for Fourier transform to obtain data PDF",  # TextCtrl
     #    'labelQmax'           : '', # StaticText "Qmax"
     "textCtrlQmax": "Upper limit used for Fourier transform to obtain data PDF",  # TextCtrl
     #    'labelQdamp'          : '', # StaticText "Qdamp"

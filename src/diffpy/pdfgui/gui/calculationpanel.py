@@ -116,17 +116,17 @@ class CalculationPanel(wx.Panel, PDFPanel):
         self.textCtrlScaleFactor = wx.TextCtrl(self, wx.ID_ANY, "1.0")
         grid_sizer_1.Add(self.textCtrlScaleFactor, 0, wx.ALIGN_CENTER_VERTICAL, 0)
 
+        self.labelQmin = wx.StaticText(self, wx.ID_ANY, "Qmin", style=wx.ALIGN_RIGHT)
+        grid_sizer_1.Add(self.labelQmin, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.LEFT, 20)
+
+        self.textCtrlQmin = wx.TextCtrl(self, wx.ID_ANY, "0.0")
+        grid_sizer_1.Add(self.textCtrlQmin, 0, wx.ALIGN_CENTER_VERTICAL, 0)
+
         self.labelQmax = wx.StaticText(self, wx.ID_ANY, "Qmax", style=wx.ALIGN_RIGHT)
         grid_sizer_1.Add(self.labelQmax, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.LEFT, 20)
 
         self.textCtrlQmax = wx.TextCtrl(self, wx.ID_ANY, "25.0")
         grid_sizer_1.Add(self.textCtrlQmax, 0, wx.ALIGN_CENTER_VERTICAL, 0)
-
-        self.label_1 = wx.StaticText(self, wx.ID_ANY, "")
-        grid_sizer_1.Add(self.label_1, 0, 0, 0)
-
-        self.label_1_copy = wx.StaticText(self, wx.ID_ANY, "")
-        grid_sizer_1.Add(self.label_1_copy, 0, 0, 0)
 
         self.labelQdamp = wx.StaticText(self, wx.ID_ANY, "Qdamp", style=wx.ALIGN_RIGHT)
         grid_sizer_1.Add(self.labelQdamp, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.LEFT, 5)
@@ -180,6 +180,7 @@ class CalculationPanel(wx.Panel, PDFPanel):
         self.ctrlMap = {
             "rmin": "textCtrlCalcFrom",
             "rmax": "textCtrlCalcTo",
+            "qmin": "textCtrlQmin",
             "qmax": "textCtrlQmax",
             "qdamp": "textCtrlQdamp",
             "qbroad": "textCtrlQbroad",
@@ -198,6 +199,7 @@ class CalculationPanel(wx.Panel, PDFPanel):
         # Create specific bindings for the textCtrls
         self.textCtrlCalcFrom.Bind(wx.EVT_KILL_FOCUS, self.onCalcRange)
         self.textCtrlCalcTo.Bind(wx.EVT_KILL_FOCUS, self.onCalcRange)
+        self.textCtrlQmin.Bind(wx.EVT_KILL_FOCUS, self.onKillFocus)
         self.textCtrlQmax.Bind(wx.EVT_KILL_FOCUS, self.onKillFocus)
         self.textCtrlQdamp.Bind(wx.EVT_KILL_FOCUS, self.onKillFocus)
         self.textCtrlQbroad.Bind(wx.EVT_KILL_FOCUS, self.onKillFocus)
