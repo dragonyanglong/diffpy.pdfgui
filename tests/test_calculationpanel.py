@@ -65,6 +65,12 @@ class TestCalculationPanel(GUITestCase):
         self.assertEqual("PC", self.panel.calculation.pctype)
         return
 
+    def test_numeric_textctrl_widths(self):
+        "check CalculationPanel numeric text boxes use uniform width"
+        widths = {getattr(self.panel, name).GetMinSize().width for name in self.panel.ctrlMap.values()}
+        self.assertEqual({self.panel.NUMERIC_TEXTCTRL_SIZE[0]}, widths)
+        return
+
     def test_xyz_calculation_defaults_to_debye_but_allows_pdf(self):
         "check xyz calculation default and calculator type radio behavior"
         tree = self.frame.treeCtrlMain

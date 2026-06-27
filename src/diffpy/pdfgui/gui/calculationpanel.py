@@ -24,6 +24,8 @@ from diffpy.pdfgui.gui.wxextensions.validators import FLOAT_ONLY, TextValidator
 
 
 class CalculationPanel(wx.Panel, PDFPanel):
+    NUMERIC_TEXTCTRL_SIZE = (90, -1)
+
     def __init__(self, *args, **kwds):
         PDFPanel.__init__(self)
         # begin wxGlade: CalculationPanel.__init__
@@ -191,6 +193,7 @@ class CalculationPanel(wx.Panel, PDFPanel):
             textCtrl = getattr(self, value)
             textCtrl.SetName(key)
             textCtrl.SetValidator(TextValidator(FLOAT_ONLY))
+        self._setNumericTextCtrlSizes()
 
         # Create specific bindings for the textCtrls
         self.textCtrlCalcFrom.Bind(wx.EVT_KILL_FOCUS, self.onCalcRange)
@@ -207,6 +210,12 @@ class CalculationPanel(wx.Panel, PDFPanel):
             textCtrl.Bind(wx.EVT_SET_FOCUS, self.onSetFocus)
             textCtrl.Bind(wx.EVT_KEY_DOWN, self.onTextCtrlKey)
 
+        return
+
+    def _setNumericTextCtrlSizes(self):
+        """Keep numeric input boxes aligned independent of their text."""
+        for name in self.ctrlMap.values():
+            getattr(self, name).SetMinSize(self.NUMERIC_TEXTCTRL_SIZE)
         return
 
     # Create the onTextCtrlKey event handler from textCtrlAsGridCell from
