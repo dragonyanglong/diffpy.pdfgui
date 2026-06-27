@@ -2099,7 +2099,7 @@ class MainFrame(wx.Frame):
                     else:
                         fitting.outputBondLengthTypes(S, ea, eb, lb, ub)
 
-                    self.updateOutput()
+                    self._updateFittingOutput(fitting)
                     dlg.Destroy()
         return
 
@@ -2127,7 +2127,7 @@ class MainFrame(wx.Frame):
                     fitting = self.treeCtrlMain.GetControlData(fitroot)
                     self.control.redirectStdout()
                     fitting.outputBondAngle(S, dlg.a, dlg.b, dlg.c)
-                    self.updateOutput()
+                    self._updateFittingOutput(fitting)
                     dlg.Destroy()
 
     def onQuickPlot(self, event):
@@ -2644,6 +2644,13 @@ class MainFrame(wx.Frame):
         if self.control.getCMIOutput():
             self.outputPanel.updateText(self.control.getCMIOutput())
             self.control.resetCMIOutput()
+        return
+
+    def _updateFittingOutput(self, fitting):
+        """Update outputPanel with output from a fitting object."""
+        if fitting.cmiresults:
+            self.outputPanel.updateText(fitting.cmiresults)
+            fitting.cmiresults = None
         return
 
 

@@ -57,6 +57,17 @@ class TestMainFrame(GUITestCase):
         self.frame.disableMainMenuItems()
         return
 
+    def test_updateFittingOutput(self):
+        "check MainFrame._updateFittingOutput method"
+        class FittingOutput(object):
+            cmiresults = "bond output\n"
+
+        self.frame.outputPanel.clearText()
+        self.frame._updateFittingOutput(FittingOutput)
+        self.assertEqual("bond output\n", self.frame.outputPanel.outputTextCtrl.GetValue())
+        self.assertIsNone(FittingOutput.cmiresults)
+        return
+
 
 # End of class TestMainFrame
 
