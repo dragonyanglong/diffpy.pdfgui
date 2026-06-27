@@ -58,7 +58,7 @@ class BondAngleDialog(wx.Dialog, PDFPanel):
         sizer_2.Add(
             self.instructionsLabel,
             0,
-            wx.ALL | wx.ALIGN_CENTER_VERTICAL | wx.ADJUST_MINSIZE,
+            wx.ALL | wx.ADJUST_MINSIZE,
             5,
         )
         sizer_2.Add(sizer_3, 0, wx.EXPAND, 0)
