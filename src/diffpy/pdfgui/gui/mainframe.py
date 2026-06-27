@@ -172,20 +172,10 @@ class MainFrame(wx.Frame):
         wx.Frame.__init__(self, *args, **kwds)
 
         self.SetMinSize((700, 500))
-        self.framePanel = wx.Panel(self)
-        self.toolBarPanel = wx.Panel(self.framePanel, wx.ID_ANY)
-        self.auiPanel = wx.Panel(self.framePanel, wx.ID_ANY)
-        frameSizer = wx.BoxSizer(wx.VERTICAL)
-        frameSizer.Add(self.toolBarPanel, 0, wx.EXPAND, 0)
-        frameSizer.Add(self.auiPanel, 1, wx.EXPAND, 0)
-        self.framePanel.SetSizer(frameSizer)
-        rootSizer = wx.BoxSizer(wx.VERTICAL)
-        rootSizer.Add(self.framePanel, 1, wx.EXPAND, 0)
-        self.SetSizer(rootSizer)
-        self.auiManager = wx.aui.AuiManager(self.auiPanel)
+        self.auiManager = wx.aui.AuiManager(self)
 
         self.treeCtrlMain = FitTree(
-            self.auiPanel,
+            self,
             -1,
             style=wx.TR_HAS_BUTTONS
             | wx.TR_NO_LINES
@@ -196,10 +186,10 @@ class MainFrame(wx.Frame):
             | wx.TR_DEFAULT_STYLE
             | wx.SUNKEN_BORDER,
         )
-        self.plotPanel = PlotPanel(self.auiPanel, -1)
-        self.outputPanel = OutputPanel(self.auiPanel, -1)
-        self.journalPanel = JournalPanel(self.auiPanel, -1)
-        self.panelDynamic = BlankPanel(self.auiPanel, -1)
+        self.plotPanel = PlotPanel(self, -1)
+        self.outputPanel = OutputPanel(self, -1)
+        self.journalPanel = JournalPanel(self, -1)
+        self.panelDynamic = BlankPanel(self, -1)
 
         self.__customProperties()
 
@@ -325,17 +315,17 @@ class MainFrame(wx.Frame):
         # automatic switching of panels.
         self.dynamicPanels = {
             "blank": self.panelDynamic,
-            "welcome": WelcomePanel(self.auiPanel, -1),
-            "fit": FitNotebookPanel(self.auiPanel, -1),
-            "phase": PhaseNotebookPanel(self.auiPanel, -1),
-            "dataset": DataSetPanel(self.auiPanel, -1),
-            "calculation": CalculationPanel(self.auiPanel, -1),
-            "adddata": AddDataPanel(self.auiPanel, -1),
-            "addphase": AddPhasePanel(self.auiPanel, -1),
-            "preferences": PreferencesPanel(self.auiPanel, -1),
-            "rseries": RSeriesPanel(self.auiPanel, -1),
-            "tseries": TemperatureSeriesPanel(self.auiPanel, -1),
-            "dseries": DopingSeriesPanel(self.auiPanel, -1),
+            "welcome": WelcomePanel(self, -1),
+            "fit": FitNotebookPanel(self, -1),
+            "phase": PhaseNotebookPanel(self, -1),
+            "dataset": DataSetPanel(self, -1),
+            "calculation": CalculationPanel(self, -1),
+            "adddata": AddDataPanel(self, -1),
+            "addphase": AddPhasePanel(self, -1),
+            "preferences": PreferencesPanel(self, -1),
+            "rseries": RSeriesPanel(self, -1),
+            "tseries": TemperatureSeriesPanel(self, -1),
+            "dseries": DopingSeriesPanel(self, -1),
         }
 
         # Prepare the right pane. Display the welcome screen.
@@ -658,6 +648,7 @@ class MainFrame(wx.Frame):
 
     def __setupToolBar(self):
         """This sets up the tool bar in the parent window."""
+        self.toolBarPanel = wx.Panel(self, wx.ID_ANY)
         style = wx.TB_HORIZONTAL | wx.TB_FLAT | wx.TB_NODIVIDER | wx.NO_BORDER
         self.toolBar = wx.ToolBar(self.toolBarPanel, wx.ID_ANY, style=style)
         size = (24, 24)
@@ -742,7 +733,23 @@ class MainFrame(wx.Frame):
         sizer.Add(toolbarSizer, 0, wx.ALIGN_CENTER_VERTICAL | wx.LEFT, 4)
         sizer.Add((0, 0), 1, wx.EXPAND, 0)
         self.toolBarPanel.SetSizer(sizer)
-        self.toolBarPanel.SetMinSize(wx.Size(-1, panel_height))
+        self.auiManager.AddPane(
+            self.toolBarPanel,
+            wx.aui.AuiPaneInfo()
+            .Name("toolBarPanel")
+            .Top()
+            .Layer(10)
+            .ToolbarPane()
+            .CaptionVisible(False)
+            .PaneBorder(False)
+            .Gripper(False)
+            .Movable(False)
+            .Floatable(False)
+            .Resizable(False)
+            .DockFixed()
+            .BestSize(wx.Size(-1, panel_height))
+            .MinSize(wx.Size(-1, panel_height)),
+        )
         return
 
     def __customBindings(self):
@@ -1046,9 +1053,10 @@ class MainFrame(wx.Frame):
         return
 
     def _showToolBarPane(self):
-        """Keep the toolbar panel visible above the AUI content area."""
-        self.toolBarPanel.Show()
-        self.framePanel.Layout()
+        """Keep the toolbar panel docked as a fixed top pane."""
+        pane = self.auiManager.GetPane("toolBarPanel")
+        if pane.IsOk():
+            pane.Show().Top().Layer(10).BestSize(wx.Size(-1, 56)).MinSize(wx.Size(-1, 56)).Resizable(False)
         return
 
     def updateConfiguration(self):
