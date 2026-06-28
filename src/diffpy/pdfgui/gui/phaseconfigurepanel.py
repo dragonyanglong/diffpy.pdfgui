@@ -26,7 +26,7 @@ from diffpy.pdfgui.gui.pdfpanel import PDFPanel
 from diffpy.pdfgui.gui.wxextensions.autowidthlabelsgrid import AutoWidthLabelsGrid
 from diffpy.pdfgui.gui.wxextensions.textctrlutils import textCtrlAsGridCell
 from diffpy.pdfgui.gui.wxextensions.validators import FLOAT_ONLY, TextValidator
-from diffpy.pdfgui.utils import is_element
+from diffpy.pdfgui.utils import is_element, set_lattice_parameters
 from diffpy.structure import Atom
 from diffpy.utils.wx import gridutils
 
@@ -393,17 +393,17 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         try:
             value = float(value)
             if id == self.textCtrlA.GetId():
-                self.structure.lattice.setLatPar(a=value)
+                set_lattice_parameters(self.structure.lattice, a=value)
             elif id == self.textCtrlB.GetId():
-                self.structure.lattice.setLatPar(b=value)
+                set_lattice_parameters(self.structure.lattice, b=value)
             elif id == self.textCtrlC.GetId():
-                self.structure.lattice.setLatPar(c=value)
+                set_lattice_parameters(self.structure.lattice, c=value)
             elif id == self.textCtrlAlpha.GetId():
-                self.structure.lattice.setLatPar(alpha=value)
+                set_lattice_parameters(self.structure.lattice, alpha=value)
             elif id == self.textCtrlBeta.GetId():
-                self.structure.lattice.setLatPar(beta=value)
+                set_lattice_parameters(self.structure.lattice, beta=value)
             elif id == self.textCtrlGamma.GetId():
-                self.structure.lattice.setLatPar(gamma=value)
+                set_lattice_parameters(self.structure.lattice, gamma=value)
             elif id == self.textCtrlScaleFactor.GetId():
                 self.structure.pdffit["scale"] = value
             elif id == self.textCtrlDelta1.GetId():

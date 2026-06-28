@@ -115,9 +115,9 @@ class StructureViewer(object):
 
     def getFileFormats():
         """Return list of valid values for the fileformat attribute."""
-        from diffpy.structure.parsers import outputFormats
+        from diffpy.pdfgui.utils import structure_output_formats
 
-        return outputFormats()
+        return structure_output_formats()
 
     getFileFormats = staticmethod(getFileFormats)
 

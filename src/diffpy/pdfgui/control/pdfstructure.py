@@ -18,6 +18,7 @@ import re
 
 from diffpy.pdfgui.control.controlerrors import ControlFileError, ControlKeyError
 from diffpy.pdfgui.control.pdfcomponent import PDFComponent
+from diffpy.pdfgui.utils import set_lattice_parameters
 from diffpy.structure import PDFFitStructure
 
 
@@ -96,17 +97,17 @@ class PDFStructure(PDFComponent, PDFFitStructure):
         elif barevar in PDFStructure._allowed_pdffit_vars:
             self.pdffit[barevar] = fvalue
         elif barevar == "lat(1)":
-            self.lattice.setLatPar(a=fvalue)
+            set_lattice_parameters(self.lattice, a=fvalue)
         elif barevar == "lat(2)":
-            self.lattice.setLatPar(b=fvalue)
+            set_lattice_parameters(self.lattice, b=fvalue)
         elif barevar == "lat(3)":
-            self.lattice.setLatPar(c=fvalue)
+            set_lattice_parameters(self.lattice, c=fvalue)
         elif barevar == "lat(4)":
-            self.lattice.setLatPar(alpha=fvalue)
+            set_lattice_parameters(self.lattice, alpha=fvalue)
         elif barevar == "lat(5)":
-            self.lattice.setLatPar(beta=fvalue)
+            set_lattice_parameters(self.lattice, beta=fvalue)
         elif barevar == "lat(6)":
-            self.lattice.setLatPar(gamma=fvalue)
+            set_lattice_parameters(self.lattice, gamma=fvalue)
         elif parenthesis:
             pvar = parenthesis.group(1)
             idx = int(parenthesis.group(2))
