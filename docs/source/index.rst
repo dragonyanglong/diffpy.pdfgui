@@ -2,9 +2,9 @@
 |title|
 #######
 
-.. |title| replace:: diffpy.pdfgui documentation
+.. |title| replace:: PDFgui2 documentation
 
-``diffpy.pdfgui`` - Graphical user interface program for structure refinements to the atomic pair distribution function.
+PDFgui2 - Graphical user interface program for structure refinements to the atomic pair distribution function.
 
 | Software version |release|
 | Last updated |today|.
@@ -14,13 +14,12 @@ Getting started
 ===============
 
 For users who do not have the expertise or necessity for command
-line analysis, PDFgui is a convenient and easy to use graphical interface
-for atomic pair distribution function modeling. It is capable of
-full-profile fitting of the PDF derived from x-ray or neutron diffraction
-data and comes with built in graphical and structure visualization
-capabilities.
+line analysis, PDFgui2 is a convenient and easy to use graphical interface
+for the DiffPy-CMI program. It is capable of full-profile fitting of the
+PDF derived from x-ray or neutron diffraction data and comes with built in
+graphical and structure visualization capabilities.
 
-PDFgui uses the DiffPy-CMI back end, with ``diffpy.srreal`` for PDF
+PDFgui2 uses the DiffPy-CMI back end, with ``diffpy.srreal`` for PDF
 calculation and ``diffpy.srfit`` for fitting. To get started, follow the
 :ref:`tutorial`.
 
@@ -64,7 +63,7 @@ we ask that you acknowledge use of the program by citing the following paper
 in your publication:
 
    C L Farrow, P Juhas, J W Liu, D Bryndin, E S Božin,
-   J Bloch, Th Proffen and S J L Billinge, `PDFfit2 and PDFgui:
+   J Bloch, Th Proffen and S J L Billinge, `DiffPy-CMI and PDFgui2:
    computer programs for studying nanostructure in crystals <https://doi.org/10.1088/0953-8984/19/33/335219>`_,
    J. Phys.: Condens. Matter 19 (2007) 335219.
 

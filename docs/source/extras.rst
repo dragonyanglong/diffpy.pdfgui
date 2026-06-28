@@ -8,7 +8,7 @@ PDF plotting
 ============
 
 
-Plotting capabilities of PDFgui are provided through the plot control panel
+Plotting capabilities of PDFgui2 are provided through the plot control panel
 and the quick-plot icon on the tool bar. A quick-plot is created by selecting
 a node in the fit tree and then clicking the quick-plot icon in the tool bar.
 The same quick-plot can be created by middle-clicking on a node in the fit tree.
@@ -54,10 +54,10 @@ shown in Figure 3.1 for Ni example.
 Displaying the structure
 ========================
 
-PDFgui can visualize 3D structures by displaying them with an external
+PDFgui2 can visualize 3D structures by displaying them with an external
 visualization program. The visualization program needs to be specified
 together with a suitable structure format in the “Edit → Preferences” menu in
-PDFgui. The structure plotting feature has been tested with the following
+PDFgui2. The structure plotting feature has been tested with the following
 programs:
 
 =================================== ===============================
@@ -67,7 +67,7 @@ PyMOL structure viewer, PDB format  https://www.pymol.org
 =================================== ===============================
 
 
-With a structural visualizer available, PDFgui allows for initial or refined
+With a structural visualizer available, PDFgui2 allows for initial or refined
 structures to be visualized by passing required structural information that
 program. This is achieved by highlighting a desired phase on the
 ``Fit Tree``, and then selecting ``Plot Initial Structure`` or
@@ -92,7 +92,7 @@ An example Ni structure visualization with VESTA is shown in Figure 3.2.
 Advanced usage and special needs
 ================================
 
-The PDFgui is designed to accommodate most common modeling situations. However,
+The PDFgui2 is designed to accommodate most common modeling situations. However,
 it does not encapsulate all the capabilities available within the modeling
 engine, such as calculation of differential PDFs, handling atoms with special
 scattering properties, etc.

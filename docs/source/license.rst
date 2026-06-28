@@ -10,14 +10,14 @@ License
     This software was originally developed by the Billinge group as part
     of the Distributed Data Analysis of Neutron Scattering Experiments
     (DANSE) project funded by the US National Science Foundation under
-    grant DMR-0520547. Developments of PDFfit2 were funded by NSF grant
+    grant DMR-0520547. Developments of DiffPy-CMI were funded by NSF grant
     DMR-0304391 in the Billinge group, and with support from Michigan State
     University and Columbia University. Any opinions, findings, and conclusions
     or recommendations expressed in this material are those of the author(s)
     and do not necessarily reflect the views of the respective funding bodies.
     Subsequent development was done in the Billinge group at Columbia University
     and then in collaboration between the Billinge group at Columbia and Pavol
-    Juhas at Brookhaven National Laboratory. Moving forward, PDFgui will be
+    Juhas at Brookhaven National Laboratory. Moving forward, PDFgui2 will be
     maintained as a community project with contributions welcomed from many people.
 
     If you use this program to do productive scientific research that leads
@@ -25,8 +25,8 @@ License
     the following paper in your publication:
 
         C. L. Farrow, P. Juhas, J. W. Liu, D. Bryndin, E. S. Bozin,
-        J. Bloch, Th. Proffen and S. J. L. Billinge, PDFfit2 and
-        PDFgui: computer programs for studying nanostructure in
+        J. Bloch, Th. Proffen and S. J. L. Billinge, DiffPy-CMI and
+        PDFgui2: computer programs for studying nanostructure in
         crystals, J. Phys.: Condens.  Matter 19, 335219 (2007)
 
     Up to the release 1.1.2 (February 2017) the copyright was held by
@@ -37,18 +37,18 @@ License
     Copyright 2013, Brookhaven National Laboratory (Copyright holder
     indicated in each source file).
 
-    As of February 2017, and the 1.1.2 release, PDFgui has moved to a shared copyright model.
+    As of February 2017, and the 1.1.2 release, PDFgui2 has moved to a shared copyright model.
 
-    PDFgui uses a shared copyright model. Each contributor maintains copyright over their
-    contributions to PDFgui. But, it is important to note that these contributions are
-    typically only changes to the repositories. Thus, the PDFgui source code, in its entirety,
+    PDFgui2 uses a shared copyright model. Each contributor maintains copyright over their
+    contributions to PDFgui2. But, it is important to note that these contributions are
+    typically only changes to the repositories. Thus, the PDFgui2 source code, in its entirety,
     is not the copyright of any single person or institution. Instead, it is the collective
-    copyright of the entire PDFgui Development Team. If individual contributors want to
+    copyright of the entire PDFgui2 Development Team. If individual contributors want to
     maintain a record of what changes/contributions they have specific copyright on, they
     should indicate their copyright in the commit message of the change, when they commit
-    the change to one of the PDFgui repositories.
+    the change to one of the PDFgui2 repositories.
 
-    The PDFgui Development Team is the set of all contributors to the PDFgui project.
+    The PDFgui2 Development Team is the set of all contributors to the PDFgui2 project.
     A full list can be obtained from the git version control logs.
 
     For more information please visit the project web-page:

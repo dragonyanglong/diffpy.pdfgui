@@ -16,7 +16,7 @@ function of length-scale, for example, if there is local symmetry
 breaking in a structure.  In this case it may be desired to
 carry outa series of refinements that differ one from another by the
 corresponding fitting ranges.
-PDFgui has a pre-written macro that automates the setup of this type of
+PDFgui2 has a pre-written macro that automates the setup of this type of
 refinement.
 
 
@@ -150,7 +150,7 @@ doping series
 
 Fitting a series of PDF data that correspond to a set of samples with related
 chemistry, such as various doping series, represents another important
-sequential modeling aspect that is supported in PDFgui.
+sequential modeling aspect that is supported in PDFgui2.
 
 
 Input files:
@@ -223,7 +223,7 @@ parameters are plotted versus Ca content.
      :figwidth: 100%
 
      Figure 2.5: Sequence of refined parameters, such as lattice constants,
-     can be plotted vs doping using PDFgui plotting facilities. Figure
+     can be plotted vs doping using PDFgui2 plotting facilities. Figure
      features lattice parameter *b* in *Pbnm* space group setting for series
      of Ca-doped LaMnO3 samples for doping concentrations between 0 and 0.28
      at 10 K temperature.
@@ -235,7 +235,7 @@ parameters are plotted versus Ca content.
 Advanced post-processing of sequential refinement
 =================================================
 
-While PDFgui allows to collate data from a series of sequential refinements,
+While PDFgui2 allows to collate data from a series of sequential refinements,
 there are many data query options that are not possible or very tedious with
 a GUI. A particularly tedious task would be to extract bond lengths for every
 temperature refined in a large series. In fact, the GUI just does not seem to
@@ -250,7 +250,7 @@ refined values of the lattice parameter c::
     # python script
     from diffpy.pdfgui import tui
     # import the tui library
-    prj = tui.LoadProject('lmo-template.ddp') # read PDFgui project file
+    prj = tui.LoadProject('lmo-template.ddp') # read PDFgui2 project file
     temperatures = prj.getTemperatures()
     # list of temperature values
     phases = prj.getPhases()
@@ -272,7 +272,7 @@ because it does not have any refinement results.
 
 The tutorial directory contains an advanced script
 :download:`tui mno_bond_ lengths.py <manual_resources/tui_mno_bond_lengths.py>`,
-which extracts the shortest Mn-O bond lengths from the same PDFgui project.
+which extracts the shortest Mn-O bond lengths from the same PDFgui2 project.
 Please, see the comments in the script for detailed explanation.
 
 To learn more about the tui module and about the objects and functions that
@@ -300,7 +300,7 @@ of pairs in the nanoparticle structure that contribute to those distances.
 For certain simpler cases when nanoparticles can be assumed to have spherical
 shape, characteristic parameters such as nanoparticle diameter can be obtained.
 
-PDFgui is capable of modeling the effect of the finite nanoparticle size
+PDFgui2 is capable of modeling the effect of the finite nanoparticle size
 using a spherical shape factor. Relevant PDF parameter is ``spdiameter``
 which is the diameter of the nanoparticle. This parameter is highly
 correlated with various other parameters one would like to refine, such as
@@ -382,7 +382,7 @@ system and successful PDF modeling can be found in this publication:
 
 In general, a successful fitting scenario depends on particular details of a
 structural prob- lem one is determined to solve. The problem of determining
-the structure of a nanoparticle remains difficult. PDFgui is not intended to
+the structure of a nanoparticle remains difficult. PDFgui2 is not intended to
 necessarily provide the solution, it is rather a helpful tool in the process
 of determining new details and exploring the space of possible solution
 candidates, yielding success in some instances.

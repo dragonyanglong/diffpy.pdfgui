@@ -1,7 +1,7 @@
 |Icon| |title|_
 ===============
 
-.. |title| replace:: diffpy.pdfgui
+.. |title| replace:: PDFgui2
 .. _title: https://diffpy.github.io/diffpy.pdfgui
 
 .. |Icon| image:: https://avatars.githubusercontent.com/diffpy
@@ -39,13 +39,12 @@
 Graphical user interface program for structure refinements to the atomic pair distribution function.
 
 For users who do not have the expertise or necessity for command
-line analysis, PDFgui is a convenient and easy to use graphical interface
-for atomic pair distribution function modeling. It is capable of
-full-profile fitting of the PDF derived from x-ray or neutron diffraction
-data and comes with built in graphical and structure visualization
-capabilities.
+line analysis, PDFgui2 is a convenient and easy to use graphical interface
+for the DiffPy-CMI program. It is capable of full-profile fitting of the
+PDF derived from x-ray or neutron diffraction data and comes with built in
+graphical and structure visualization capabilities.
 
-PDFgui uses the DiffPy-CMI back end, with ``diffpy.srreal`` for PDF
+PDFgui2 uses the DiffPy-CMI back end, with ``diffpy.srreal`` for PDF
 calculation and ``diffpy.srfit`` for fitting.  To get started, please open
 the manual from the help menu and follow the tutorial instructions. A
 detailed description is available in
@@ -61,7 +60,7 @@ If you use diffpy.pdfgui in a scientific publication, we would like you to
 cite this package as
 
         C L Farrow, P Juhas, J W Liu, D Bryndin, E S Božin,
-        J Bloch, Th Proffen and S J L Billinge, PDFfit2 and PDFgui:
+        J Bloch, Th Proffen and S J L Billinge, DiffPy-CMI and PDFgui2:
         computer programs for studying nanostructure in crystals, J. Phys.:
         Condens. Matter 19 (2007) 335219. doi:10.1088/0953-8984/19/33/335219
 
@@ -80,16 +79,16 @@ To add "conda-forge" to the conda channels, run the following in a terminal. ::
         conda config --add channels conda-forge
 
 We want to install our packages in a suitable conda environment.
-The following creates and activates a new environment named ``diffpy.pdfgui_env`` ::
+The following creates and activates a new environment named ``pdfgui2`` ::
 
-        conda create -n diffpy.pdfgui_env diffpy.pdfgui
-        conda activate diffpy.pdfgui_env
+        conda create -n pdfgui2 diffpy.pdfgui
+        conda activate pdfgui2
 
 The output should print the latest version displayed on the badges above.
 
 If the above does not work, you can use ``pip`` to download and install the latest release from
 `Python Package Index <https://pypi.python.org>`_.
-To install using ``pip`` into your ``diffpy.pdfgui_env`` environment, type ::
+To install using ``pip`` into your ``pdfgui2`` environment, type ::
 
         pip install diffpy.pdfgui
 
@@ -110,20 +109,20 @@ You can also type the following command to verify the installation. ::
 macOS (Arm64)
 ~~~~~~~~~~~~~
 
-Create a new conda environment ``diffpy.pdfgui_env``: ::
+Create a new conda environment ``pdfgui2``: ::
 
        conda config --add channels conda-forge
-       conda create -n diffpy.pdfgui_env python=3.13
+       conda create -n pdfgui2 python=3.13
 
 Activate the environment: ::
 
-        conda activate diffpy.pdfgui_env
+        conda activate pdfgui2
 
 Install the GUI and DiffPy-CMI runtime packages from conda-forge: ::
 
         conda install wxpython diffpy.srfit diffpy.srreal diffpy.structure diffpy.utils matplotlib-base
 
-Now we want to install PDFgui from conda-forge: ::
+Now we want to install PDFgui2 from conda-forge: ::
 
         conda install diffpy.pdfgui --no-deps
 
@@ -133,14 +132,14 @@ Build from source
 
 For advanced users, obtain the source archive, and in the ``diffpy.pdfgui`` directory, run ::
 
-        conda create -n diffpy.pdfgui_env python=3.13 \
+        conda create -n pdfgui2 python=3.13 \
                 --file requirements/test.txt \
                 --file requirements/conda.txt \
                 --file requirements/build.txt
 
 Activate the environment, build the package, and run unit tests by following commands sequentially: ::
 
-        conda activate diffpy.pdfgui_env
+        conda activate pdfgui2
         pip install . --no-deps
         pytest
 
@@ -152,7 +151,7 @@ You may consult our `online documentation <https://diffpy.github.io/diffpy.pdfgu
 Support and Contribute
 ----------------------
 
-`Diffpy user group <https://groups.google.com/g/diffpy-users>`_ is the discussion forum for general questions and discussions about the use of diffpy.pdfgui. Please join the diffpy.pdfgui users community by joining the Google group. The diffpy.pdfgui project welcomes your expertise and enthusiasm!
+`Diffpy user group <https://groups.google.com/g/diffpy-users>`_ is the discussion forum for general questions and discussions about the use of PDFgui2. Please join the PDFgui2 users community by joining the Google group. The diffpy.pdfgui project welcomes your expertise and enthusiasm!
 
 If you see a bug or want to request a feature, please `report it as an issue <https://github.com/diffpy/diffpy.pdfgui/issues>`_ and/or `submit a fix as a PR <https://github.com/diffpy/diffpy.pdfgui/pulls>`_. You can also post it to the `Diffpy user group <https://groups.google.com/g/diffpy-users>`_.
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env python
 
-"""Extract the shortest Mn-O bond lengths from all fits in PDFgui
+"""Extract the shortest Mn-O bond lengths from all fits in PDFgui2
 project.
 
-This script loops through all refined phases in a PDFgui project and
+This script loops through all refined phases in a PDFgui2 project and
 calculates their shortest Mn-O bond lengths using the structure objects
 stored in the project.  The results are plotted versus temperature and
 saved to "mno-bond-lengths.dat" file.
@@ -14,7 +14,7 @@ import pylab
 # Import tui (Text User Interface) functions from diffpy.pdfgui
 from diffpy.pdfgui import tui
 
-# PDFgui project file
+# PDFgui2 project file
 project_file = "lmo-template.ddp3"
 output_file = "mno-bond-lengths.dat"
 
@@ -25,7 +25,7 @@ prj = tui.LoadProject(project_file)
 def shortestBond_MnO(stru):
     """Extract the shortest MnO bond length in a structure.
 
-    stru -- initial or refined phase from a PDFgui project
+    stru -- initial or refined phase from a PDFgui2 project
 
     Return the shortest bond length.
     """
@@ -42,7 +42,7 @@ def shortestBond_MnO(stru):
     return min(lengths)
 
 
-# Extract temperatures from PDFgui project to Python list.
+# Extract temperatures from PDFgui2 project to Python list.
 # Temperature needs to be defined per each dataset in the project.
 temperatures = prj.getTemperatures()
 
@@ -51,7 +51,7 @@ MnO_bond_lengths = []
 for phase in prj.getPhases():
     if phase.refined is None:
         print("Cannot find phase refinement results in", project_file)
-        print("Open the file in PDFgui, run refinement, save and try again.")
+        print("Open the file in PDFgui2, run refinement, save and try again.")
         # terminate the script by raising error condition
         raise RuntimeError("Missing refinement results.")
     MnO_bond_lengths.append(shortestBond_MnO(phase.refined))
@@ -74,7 +74,7 @@ print(dashline)
 
 
 pylab.plot(temperatures, MnO_bond_lengths, "o--")
-pylab.title("Data from refined phases in PDFgui project %s" % project_file)
+pylab.title("Data from refined phases in PDFgui2 project %s" % project_file)
 pylab.xlabel("temperature (K)")
 pylab.ylabel("shortest Mn-O bond (A)")
 

@@ -5,7 +5,7 @@ Tutorial
 
 Please, have your co-workers or students try it out and let us know if you
 have any comments.  We want to make it really easy for the new users to get
-started with PDFgui.
+started with PDFgui2.
 
 Input files:
 
@@ -20,27 +20,27 @@ radiation at the GPPD diffractometer at the IPNS facility at the Argonne
 National Laboratory. Both x-ray and neutron datasets were collected at 300 K.
 
 
-This manual will help you to get started with ``PDFgui``.  We strongly
+This manual will help you to get started with ``PDFgui2``.  We strongly
 recommend that that you refer to the book `Atomic pair distribution function
 analysis: a primer` by Simon J. L. Billinge, Kirsten Jensen Soham Banerjee,
 Emil S. Bozin, Benjamin A. Frandsen, Maxwell W. Terban and Robert J. Koch,
 Oxford: Oxford University Press, 2024. URL:
 https://global.oup.com/academic/product/atomic-pair-distribution-function-analysis-9780198885801
 for much more extensive and detailed descriptions of carrying out fits with
-PDFgui (and the related program diffpy-cmi).
+PDFgui2 (and the related program DiffPy-CMI).
 
 =============
-PDFgui layout
-=============
+PDFgui2 layout
+==============
 
-First, open ``pdfgui``. Instructions for doing this depend on your system,
-but an example would be to open a terminal, activate your pdfgui conda
-environment, and type ``pdfgui`` at the prompt, or to double-click a project
+First, open ``pdfgui2``. Instructions for doing this depend on your system,
+but an example would be to open a terminal, activate your pdfgui2 conda
+environment, and type ``pdfgui2`` at the prompt, or to double-click a project
 file on windows.
 
-Once PDFgui is invoked, a PDFgui window comes up. Its layout consists of a
+Once PDFgui2 is invoked, a PDFgui2 window comes up. Its layout consists of a
 ``Menu Bar``, a ``Tool Bar``, and a set of four panes. The menu bar contains
-drop-down menus that provide various aspects of PDFgui functionality.  The tool
+drop-down menus that provide various aspects of PDFgui2 functionality.  The tool
 bar features icons for commonly used operations: creating a new project,
 opening an existing project, saving a project, executing a refinement or
 calculation, stopping a refinement or calculation, and making a quick plot. The
@@ -51,7 +51,7 @@ pane, and the ``DiffPy-CMI Output`` panel.
    :align: center
    :figwidth: 100%
 
-   Figure 1.1:  Appearance of a PDFgui window after a structure model  is
+   Figure 1.1:  Appearance of a PDFgui2 window after a structure model  is
    loaded.
 
 The ``Fit Tree`` is used in setting up a fit protocol. The ``Plot Control``
@@ -68,7 +68,7 @@ in the ``DiffPy-CMI output`` panel.
 All panels except the current action panel are dockable windows that can be
 dragged across the screen, resized and arranged to accommodate the individual
 visual needs of the user. The window layout can also be controlled via the “
-View” drop-down menu on the menu bar. An important part of the PDFgui
+View” drop-down menu on the menu bar. An important part of the PDFgui2
 operativity is also conveniently available through mouse operations such as
 select and right-click.
 
@@ -82,7 +82,7 @@ Lesson 1: Creating simple fit of Ni PDF
 
 Procedure:
 
-1. Open ``pdfgui``.
+1. Open ``pdfgui2``.
 
 2. Create a new Fit:
 
@@ -151,7 +151,7 @@ Procedure:
       :align: center
       :figwidth: 100%
 
-      Figure 1.2:  Appearance of a PDFgui window after a PDF dataset is loaded.
+      Figure 1.2:  Appearance of a PDFgui2 window after a PDF dataset is loaded.
 
    The ``Configure`` panel displays configuration information from the data
    file. It should be noted that depend-ing on the software used to prepare
@@ -259,7 +259,7 @@ Procedure:
    refinement parameter ``@4``. This can conveniently be done by highlighting
    the “u11”, “u22” and “u33” cells for all four atoms, and typing ``@4`` .
 
-   PDFgui allows us to express more complex constraint equations than
+   PDFgui2 allows us to express more complex constraint equations than
    simply assigning a parameter to a variable.
    In general, we can type into be Constraints tab text box any math expression:
    ``f(@n1, @n2, @n3, ...)`` where
@@ -364,14 +364,14 @@ Procedure:
 	:align: center
 	:figwidth: 100%
 
-        Figure 1.9: An example of PDFgui plotting capabilities:  displaying a
+        Figure 1.9: An example of PDFgui2 plotting capabilities:  displaying a
 	fit.
 
     .. figure:: images/fig2-10.png
 	:align: center
 	:figwidth: 100%
 
-        Figure 1.10: An example of PDFgui plotting capabilities:  displaying
+        Figure 1.10: An example of PDFgui2 plotting capabilities:  displaying
 	a parameter.
 
 
@@ -379,7 +379,7 @@ Procedure:
 
     The project can be saved at any stage in its present configuration
     through choice of Save Project as or Save Project as appropriate from the
-    ``File`` drop-down menu. The PDFgui project file has “ddp” extension. In
+    ``File`` drop-down menu. The PDFgui2 project file has “ddp” extension. In
     addition to saving a project, various parts of the project, both
     structure related and data related, can be exported to external files by
     making an appropriate selection from the ``Phases`` and ``Data`` drop-
@@ -396,7 +396,7 @@ Lesson 2: Building structure model using crystal symmetry
 =========================================================
 
 In the previous example the initial structure was defined by an existing file
-. However, PDFgui makes it very easy to build a structure model from scratch
+. However, PDFgui2 makes it very easy to build a structure model from scratch
 and constrain it with arbitrary crystal symmetry.
 
 1. Create a blank structure:
@@ -556,7 +556,7 @@ alternative way to include the correlated motion effects on PDF is to
 introduce ``sratio`` parameter that defines low-r to high-r PDF peak ratio,
 and ``rcut`` limit needs to be specified that defines a cutoff distance. The
 two approaches of accounting for correlated motion should not be used
-simultaneously. See the PDFgui publication and references therein for a more
+simultaneously. See the PDFgui2 publication and references therein for a more
 thorough description of these parameters.
 
 
@@ -571,7 +571,7 @@ References
 
 2. :download:`(pdf) <Farrow-jpcm-2007.pdf>`,
    C. L. Farrow, P. Juhas, J. W. Liu, D. Bryndin, J. Bloch, Th. Proffen and
-   S. J. L. Billinge, PDFfit2 and PDFgui: Computer programs for studying
+   S. J. L. Billinge, DiffPy-CMI and PDFgui2: Computer programs for studying
    nanostructure in crystals, J. Phys.: Condens. Matter 19, 335219 (2007)
 
 
