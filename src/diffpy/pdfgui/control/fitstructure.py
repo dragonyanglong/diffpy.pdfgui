@@ -77,6 +77,10 @@ class FitStructure(PDFStructure):
         self.initial.pdffit["sgoffset"] = [0.0, 0.0, 0.0]
         self.custom_spacegroup = None
         self.cartesian_coordinates = False
+        self.molecular_mode = False
+        self.molecule_atoms = "all"
+        self.initial.pdffit["uintra"] = 0.001
+        self.initial.pdffit["uinter"] = 0.01
         return
 
     def _set_cartesian_coordinates(self, enabled):
@@ -89,6 +93,41 @@ class FitStructure(PDFStructure):
     def hasCartesianCoordinates(self):
         """Return True when atom x/y/z values are Cartesian coordinates."""
         return bool(getattr(self, "cartesian_coordinates", False))
+
+    def setMolecularMode(self, enabled):
+        """Enable or disable molecular PDF refinement for this phase."""
+        self.molecular_mode = bool(enabled)
+        return
+
+    def hasMolecularMode(self):
+        """Return True when molecular PDF refinement is enabled."""
+        return bool(getattr(self, "molecular_mode", False))
+
+    def setMoleculeAtoms(self, s):
+        """Set atom selection for the molecule used in molecular PDF mode."""
+        indices = self.getSelectedIndices(s)
+        if not indices:
+            raise ControlValueError("Molecule atom selection must include at least one atom")
+        self.molecule_atoms = self._fixAtomSelectionString(s)
+        return
+
+    def getMoleculeAtoms(self):
+        """Return molecule atom selection string."""
+        return getattr(self, "molecule_atoms", "all")
+
+    def getMoleculeAtomIndices(self):
+        """Return selected molecule atom indices, zero based."""
+        return self.getSelectedIndices(self.getMoleculeAtoms())
+
+    def _fixAtomSelectionString(self, s):
+        """Return atom selection string normalized by the existing parser."""
+        s1 = s.strip(" \t,")
+        words_fixed = []
+        for w in re.split(r" *, *", s1):
+            if not w:
+                continue
+            words_fixed.append(self._parseAtomSelectionString(w)["fixedstring"])
+        return ", ".join(words_fixed)
 
     def _update_custom_spacegroup(self, parser):
         """Helper method for read() and readStr(), which takes care of
@@ -770,6 +809,8 @@ class FitStructure(PDFStructure):
         # copy constraints
         other.constraints = copy.deepcopy(self.constraints)
         other.selected_pairs = self.selected_pairs
+        other.molecular_mode = self.hasMolecularMode()
+        other.molecule_atoms = self.getMoleculeAtoms()
         if isinstance(other, FitStructure):
             other._set_cartesian_coordinates(self.hasCartesianCoordinates())
         return other
@@ -815,6 +856,14 @@ class FitStructure(PDFStructure):
         if "cartesian_coordinates" in rootDict:
             value = asunicode(z.read(subpath + "cartesian_coordinates")).strip()
             self._set_cartesian_coordinates(value == "1")
+        if "molecular_mode" in rootDict:
+            value = asunicode(z.read(subpath + "molecular_mode")).strip()
+            self.molecular_mode = value == "1"
+        if "molecule_atoms" in rootDict:
+            self.molecule_atoms = asunicode(z.read(subpath + "molecule_atoms"))
+        for key in ("uintra", "uinter"):
+            if key in rootDict:
+                self.initial.pdffit[key] = float(asunicode(z.read(subpath + key)))
         return
 
     def save(self, z, subpath):
@@ -841,6 +890,12 @@ class FitStructure(PDFStructure):
             z.writestr(subpath + "custom_spacegroup", spkl)
         if self.hasCartesianCoordinates():
             z.writestr(subpath + "cartesian_coordinates", "1")
+        if self.hasMolecularMode():
+            z.writestr(subpath + "molecular_mode", "1")
+        if self.getMoleculeAtoms() != "all":
+            z.writestr(subpath + "molecule_atoms", self.getMoleculeAtoms())
+        z.writestr(subpath + "uintra", "%g" % self.initial.pdffit["uintra"])
+        z.writestr(subpath + "uinter", "%g" % self.initial.pdffit["uinter"])
         return
 
     def getYNames(self):

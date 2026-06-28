@@ -9,7 +9,7 @@ import pytest
 from testutils import datafile
 
 from diffpy.pdfgui.control.constraint import Constraint
-from diffpy.pdfgui.control.controlerrors import ControlStatusError, ControlTypeError
+from diffpy.pdfgui.control.controlerrors import ControlStatusError, ControlTypeError, ControlValueError
 from diffpy.pdfgui.control.fitstructure import FitStructure
 from diffpy.pdfgui.control.pdfstructure import PDFStructure
 from diffpy.structure import Structure
@@ -46,6 +46,10 @@ class TestFitStructure(unittest.TestCase):
         self.assertEqual("noname", stru.name)
         self.assertEqual("all-all", stru.selected_pairs)
         self.assertFalse(stru.hasCartesianCoordinates())
+        self.assertFalse(stru.hasMolecularMode())
+        self.assertEqual("all", stru.getMoleculeAtoms())
+        self.assertEqual(0.001, stru.getvar("uintra"))
+        self.assertEqual(0.01, stru.getvar("uinter"))
         return
 
     def test_read_xyz_uses_cartesian_coordinates(self):
@@ -64,10 +68,31 @@ class TestFitStructure(unittest.TestCase):
         """Check FitStructure.copy keeps xyz coordinate semantics."""
         stru = self.stru
         stru.read(datafile("CdSe.xyz"))
+        stru.setMolecularMode(True)
+        stru.setMoleculeAtoms("1:2")
+        stru.setvar("uintra", 0.002)
+        stru.setvar("uinter", 0.02)
         copystru = stru.copy()
         self.assertTrue(copystru.hasCartesianCoordinates())
+        self.assertTrue(copystru.hasMolecularMode())
+        self.assertEqual("1:2", copystru.getMoleculeAtoms())
+        self.assertEqual(0.002, copystru.getvar("uintra"))
+        self.assertEqual(0.02, copystru.getvar("uinter"))
         self.assertEqual((1.0, 1.0, 1.0, 90.0, 90.0, 90.0), copystru.lattice.abcABG())
         self.assertEqual([0.0, 3.0385, 3.0385], list(copystru[0].xyz))
+        return
+
+    def test_molecule_atom_selection_uses_atom_selection_syntax(self):
+        """Check molecule atom selections are validated and normalized."""
+        stru = self.stru
+        stru.read(datafile("Ni.stru"), format="pdffit")
+
+        stru.setMoleculeAtoms("1:2, Ni")
+
+        self.assertEqual("1:2, Ni", stru.getMoleculeAtoms())
+        self.assertEqual([0, 1, 2, 3], stru.getMoleculeAtomIndices())
+        with pytest.raises(ControlValueError, match="Molecule atom selection"):
+            stru.setMoleculeAtoms("Cl")
         return
 
     #   def test__update_custom_spacegroup(self):
