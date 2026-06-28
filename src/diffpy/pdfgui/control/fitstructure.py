@@ -25,12 +25,6 @@ from diffpy.pdfgui.control.constraint import Constraint
 from diffpy.pdfgui.control.controlerrors import ControlStatusError, ControlTypeError, ControlValueError
 from diffpy.pdfgui.control.parameter import Parameter
 from diffpy.pdfgui.control.pdfstructure import PDFStructure
-from diffpy.pdfgui.utils import (
-    get_lattice_parameters,
-    read_structure_string,
-    set_lattice_parameters,
-    write_structure_string,
-)
 from diffpy.structure import Atom
 
 
@@ -89,7 +83,7 @@ class FitStructure(PDFStructure):
         """Mark structure coordinates as Cartesian-only."""
         self.cartesian_coordinates = bool(enabled)
         if self.cartesian_coordinates:
-            set_lattice_parameters(self.lattice, 1.0, 1.0, 1.0, 90.0, 90.0, 90.0)
+            self.lattice.setLatPar(1.0, 1.0, 1.0, 90.0, 90.0, 90.0)
         return
 
     def hasCartesianCoordinates(self):
@@ -148,10 +142,7 @@ class FitStructure(PDFStructure):
         Return instance of StructureParser used to load the data. See
         Structure.readStr() for more info.
         """
-        if hasattr(PDFStructure, "read_structure"):
-            p = PDFStructure.read_structure(self, s, format)
-        else:
-            p = PDFStructure.readStr(self, s, format)
+        p = PDFStructure.readStr(self, s, format)
         # update data only after successful reading
         self._update_custom_spacegroup(p)
         pformat = getattr(p, "format", None)
@@ -368,8 +359,7 @@ class FitStructure(PDFStructure):
         # and rebuild their constraints
         self._restoreAtomConstraints(acd)
         # take care of lattice parameters
-        set_lattice_parameters(
-            self.initial.lattice,
+        self.initial.lattice.setLatPar(
             a=mno[0] * self.initial.lattice.a,
             b=mno[1] * self.initial.lattice.b,
             c=mno[2] * self.initial.lattice.c,
@@ -393,7 +383,7 @@ class FitStructure(PDFStructure):
         """
         from diffpy.structure.symmetryutilities import isSpaceGroupLatPar
 
-        return isSpaceGroupLatPar(spacegroup, *get_lattice_parameters(self.initial.lattice))
+        return isSpaceGroupLatPar(spacegroup, *self.initial.lattice.abcABG())
 
     def getSpaceGroupList(self):
         """Return a list of SpaceGroup instances sorted by International
@@ -802,7 +792,7 @@ class FitStructure(PDFStructure):
         if "refined" in rootDict:
             self.refined = PDFStructure(self.name)
             refdata = asunicode(z.read(subpath + "refined"))
-            read_structure_string(self.refined, refdata, "pdffit")
+            self.refined.readStr(refdata, "pdffit")
         # constraints
         if "constraints" in rootDict:
             self.constraints = CtrlUnpickler.loads(z.read(subpath + "constraints"))
@@ -835,9 +825,9 @@ class FitStructure(PDFStructure):
         """
         from diffpy.pdfgui.utils import safeCPickleDumps
 
-        z.writestr(subpath + "initial", write_structure_string(self.initial, "pdffit"))
+        z.writestr(subpath + "initial", self.initial.writeStr("pdffit"))
         if self.refined:
-            z.writestr(subpath + "refined", write_structure_string(self.refined, "pdffit"))
+            z.writestr(subpath + "refined", self.refined.writeStr("pdffit"))
         if self.constraints:
             spkl = safeCPickleDumps(self.constraints)
             z.writestr(subpath + "constraints", spkl)

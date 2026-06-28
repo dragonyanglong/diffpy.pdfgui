@@ -48,7 +48,6 @@ from diffpy.pdfgui.gui.preferencespanel import PreferencesPanel
 from diffpy.pdfgui.gui.rseriespanel import RSeriesPanel
 from diffpy.pdfgui.gui.temperatureseriespanel import TemperatureSeriesPanel
 from diffpy.pdfgui.gui.welcomepanel import WelcomePanel
-from diffpy.pdfgui.utils import write_structure_string
 
 (PDFCustomEvent, EVT_PDFCUSTOM) = wx.lib.newevent.NewEvent()
 
@@ -2449,7 +2448,7 @@ class MainFrame(wx.Frame):
             if len(savename) < 3 or (extlist[i] and savename[-3:] != extlist[i][-3:]):
                 savename += ".%s" % extlist[i]
             path = os.path.join(self.workpath, savename)
-            text = write_structure_string(cdata.initial, fmtlist[i])
+            text = cdata.initial.writeStr(fmtlist[i])
             outfile = open(path, "w")
             outfile.write(text)
             outfile.close()
@@ -2495,7 +2494,7 @@ class MainFrame(wx.Frame):
             if len(savename) < 3 or (extlist[i] and savename[-3:] != extlist[i][-3:]):
                 savename += ".%s" % extlist[i]
             path = os.path.join(self.workpath, savename)
-            text = write_structure_string(cdata.refined, fmtlist[i])
+            text = cdata.refined.writeStr(fmtlist[i])
             outfile = open(path, "w")
             outfile.write(text)
             outfile.close()

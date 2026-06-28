@@ -90,45 +90,6 @@ def is_element(symbol):
     return symbol[0].upper() + symbol[1:].lower() in _ELEMENT_SYMBOLS
 
 
-def set_lattice_parameters(lattice, *args, **kwargs):
-    """Set lattice parameters with new or legacy diffpy.structure APIs."""
-    if hasattr(lattice, "set_latt_parms"):
-        return lattice.set_latt_parms(*args, **kwargs)
-    return lattice.setLatPar(*args, **kwargs)
-
-
-def get_lattice_parameters(lattice):
-    """Return lattice parameters with new or legacy diffpy.structure APIs."""
-    if hasattr(lattice, "cell_parms"):
-        return lattice.cell_parms
-    return lattice.abcABG()
-
-
-def read_structure_string(structure, data, format="auto"):
-    """Read structure text with new or legacy diffpy.structure APIs."""
-    if hasattr(structure, "read_structure"):
-        return structure.read_structure(data, format)
-    return structure.readStr(data, format)
-
-
-def write_structure_string(structure, format):
-    """Write structure text with new or legacy diffpy.structure APIs."""
-    if hasattr(structure, "write_structure"):
-        return structure.write_structure(format)
-    return structure.writeStr(format)
-
-
-def structure_output_formats():
-    """Return supported structure formats with new or legacy parser APIs."""
-    try:
-        from diffpy.structure.parsers import output_formats
-    except ImportError:
-        from diffpy.structure.parsers import outputFormats
-
-        return outputFormats()
-    return output_formats()
-
-
 _ATOMIC_MASSES = {
     "H": 1.008,
     "He": 4.002602,
