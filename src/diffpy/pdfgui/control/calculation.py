@@ -79,6 +79,7 @@ class Calculation(PDFComponent):
         self.spdiameter = None
         self.dscale = 1.0
         self.cmiresults = None
+        self.molecular_components = {}
         return
 
     def _getStrId(self):
@@ -174,7 +175,17 @@ class Calculation(PDFComponent):
         pc.scale = self.dscale
         return pc
 
-    def _configurePhaseCalculator(self, pc, struc):
+    def _newDebyeCalculator(self):
+        """Create and configure a Debye PDF calculator."""
+        pctype = self.pctype
+        self.pctype = "DPC"
+        try:
+            pc = self._newCalculator()
+        finally:
+            self.pctype = pctype
+        return pc
+
+    def _configurePhaseCalculator(self, pc, struc, apply_pair_selection=True):
         """Apply phase-specific PDFgui options to a srreal calculator."""
         pc.delta1 = struc.getvar("delta1")
         pc.delta2 = struc.getvar("delta2")
@@ -185,14 +196,60 @@ class Calculation(PDFComponent):
             pc.addEnvelope("stepcut")
             pc.stepcut = struc.getvar("stepcut")
         apply_pdffit_sharpness(pc, struc)
-        struc.applyCMIPairSelection(pc)
+        if apply_pair_selection:
+            struc.applyCMIPairSelection(pc)
         return pc
+
+    def _structureWithIsotropicU(self, struc, uiso):
+        """Return a structure copy with all atoms set to isotropic ADP."""
+        rv = struc.copy()
+        for atom in rv:
+            atom.U[0, 0] = uiso
+            atom.U[1, 1] = uiso
+            atom.U[2, 2] = uiso
+            atom.U[0, 1] = atom.U[1, 0] = 0.0
+            atom.U[0, 2] = atom.U[2, 0] = 0.0
+            atom.U[1, 2] = atom.U[2, 1] = 0.0
+        return rv
+
+    def _moleculeStructure(self, struc, uiso):
+        """Return selected molecule atoms as an isolated structure copy."""
+        rv = self._structureWithIsotropicU(struc, uiso)
+        indices = set(struc.getMoleculeAtomIndices())
+        rv[:] = [copy.deepcopy(atom) for idx, atom in enumerate(rv) if idx in indices]
+        return rv
+
+    def _calculateMolecularPhase(self, pc, struc):
+        """Calculate one molecular PDF phase using Gm + Gc - Gmprime."""
+        uintra = struc.getvar("uintra")
+        uinter = struc.getvar("uinter")
+        gm_calc = self._configurePhaseCalculator(self._newDebyeCalculator(), struc, apply_pair_selection=False)
+        gc_calc = self._configurePhaseCalculator(pc.copy(), struc, apply_pair_selection=False)
+        gmp_calc = self._configurePhaseCalculator(self._newDebyeCalculator(), struc, apply_pair_selection=False)
+
+        molecule_intra = self._moleculeStructure(struc, uintra)
+        crystal_inter = self._structureWithIsotropicU(struc, uinter)
+        molecule_inter = self._moleculeStructure(struc, uinter)
+
+        r_gm, g_gm = gm_calc(nometa(molecule_intra))
+        r_gc, g_gc = gc_calc(nometa(crystal_inter))
+        r_gmp, g_gmp = gmp_calc(nometa(molecule_inter))
+        g_total = g_gm + g_gc - g_gmp
+        self.molecular_components[struc.name] = {
+            "r": r_gc.tolist(),
+            "Gm": g_gm.tolist(),
+            "Gc": g_gc.tolist(),
+            "Gmprime": g_gmp.tolist(),
+            "Ginter": (g_gc - g_gmp).tolist(),
+        }
+        return r_gc, g_total
 
     def calculate(self):
         """Perform calculation with diffpy.srreal."""
         # clean up old results
         self.rcalc = []
         self.Gcalc = []
+        self.molecular_components = {}
 
         # do the job
         if len(self.owner.strucs) == 0:
@@ -210,9 +267,11 @@ class Calculation(PDFComponent):
         for struc in self.owner.strucs:
             # pc is for one calculation. the common setting
             # pc_temp is for each phase, specific setting
-            pc_temp = self._configurePhaseCalculator(pc.copy(), struc)
-
-            r, g = pc_temp(nometa(struc))
+            if struc.hasMolecularMode():
+                r, g = self._calculateMolecularPhase(pc, struc)
+            else:
+                pc_temp = self._configurePhaseCalculator(pc.copy(), struc)
+                r, g = pc_temp(nometa(struc))
             g = g * struc.getvar("pscale")
             r_list.append(r)
             g_list.append(g)
@@ -385,6 +444,7 @@ class Calculation(PDFComponent):
             "qdamp",
             "qbroad",
             "dscale",
+            "molecular_components",
         )
         copy_attributes = ()
         for a in assign_attributes:

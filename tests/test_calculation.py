@@ -253,6 +253,51 @@ class TestCalculation(unittest.TestCase):
         self.assertNotEqual([0.0] * 40, calc.Gcalc)
         return
 
+    def test_molecular_mode_calculates_component_formula(self):
+        """Check molecular PDF calculation uses Gm + Gc - Gmprime."""
+        control = PDFGuiControl()
+        fit = control.newFitting("fit")
+        struc = control.loadStructure(fit, "tests/testdata/Ni.stru")
+        struc.setMolecularMode(True)
+        struc.setMoleculeAtoms("1:2")
+        struc.setvar("uintra", 0.002)
+        struc.setvar("uinter", 0.02)
+        calc = control.newCalculation(fit, "calc_molecular")
+        calc.qmax = 20.0
+        calc.setRGrid(1.0, 0.1, 5.0)
+
+        calc.calculate()
+
+        components = calc.molecular_components[struc.name]
+        expected = [
+            gm + gc - gmp
+            for gm, gc, gmp in zip(components["Gm"], components["Gc"], components["Gmprime"])
+        ]
+        self.assertEqual(40, len(calc.Gcalc))
+        self.assertEqual(40, len(components["Ginter"]))
+        for observed, value in zip(calc.Gcalc, expected):
+            self.assertAlmostEqual(observed, value, places=10)
+        return
+
+    def test_molecular_mode_does_not_mutate_structure_adps(self):
+        """Check molecular ADPs are applied on temporary structure copies."""
+        control = PDFGuiControl()
+        fit = control.newFitting("fit")
+        struc = control.loadStructure(fit, "tests/testdata/Ni.stru")
+        original_u11 = [atom.U[0, 0] for atom in struc]
+        struc.setMolecularMode(True)
+        struc.setMoleculeAtoms("1:2")
+        struc.setvar("uintra", 0.002)
+        struc.setvar("uinter", 0.02)
+        calc = control.newCalculation(fit, "calc_molecular_adps")
+        calc.qmax = 20.0
+        calc.setRGrid(1.0, 0.1, 5.0)
+
+        calc.calculate()
+
+        self.assertEqual(original_u11, [atom.U[0, 0] for atom in struc])
+        return
+
     def test_sratio_rcut_supports_type_pair_selection(self):
         """Check PDFfit sharpness works with type partial PDFs."""
         control = PDFGuiControl()
