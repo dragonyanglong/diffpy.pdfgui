@@ -39,16 +39,17 @@
 Graphical user interface program for structure refinements to the atomic pair distribution function.
 
 For users who do not have the expertise or necessity for command
-line analysis, PDFgui is a convenient and easy to use graphical front
-end for the PDFfit2 refinement program. It is capable of full-profile
-fitting of the atomic pair distribution function (PDF) derived from x-ray
-or neutron diffraction data and comes with built in graphical and structure
-visualization capabilities.
+line analysis, PDFgui is a convenient and easy to use graphical interface
+for atomic pair distribution function modeling. It is capable of
+full-profile fitting of the PDF derived from x-ray or neutron diffraction
+data and comes with built in graphical and structure visualization
+capabilities.
 
-PDFgui is a friendly interface to the PDFfit2 refinement engine, with many
-powerful extensions.  To get started, please open the manual from the
-help menu and follow the tutorial instructions. A detailed description
-is available in `this paper <http://dx.doi.org/10.1088/0953-8984/19/33/335219>`_.
+PDFgui uses the DiffPy-CMI back end, with ``diffpy.srreal`` for PDF
+calculation and ``diffpy.srfit`` for fitting.  To get started, please open
+the manual from the help menu and follow the tutorial instructions. A
+detailed description is available in
+`this paper <http://dx.doi.org/10.1088/0953-8984/19/33/335219>`_.
 
 For more information about diffpy.pdfgui, please consult our
 `online documentation <https://diffpy.github.io/diffpy.pdfgui>`_.
@@ -118,11 +119,9 @@ Activate the environment: ::
 
         conda activate diffpy.pdfgui_env
 
-It is necessary to get versions of pdffit2 built for Mac from Python package index (Pypi).  To install
-pdffit2 from Pypi using ``pip`` to download and install the latest version from `Python Package Index <https://pypi.python.org>`_: ::
+Install the GUI and DiffPy-CMI runtime packages from conda-forge: ::
 
-        conda install wxpython diffpy.utils matplotlib-base pycifrw
-        pip install diffpy.pdffit2
+        conda install wxpython diffpy.srfit diffpy.srreal diffpy.structure diffpy.utils matplotlib-base
 
 Now we want to install PDFgui from conda-forge: ::
 
@@ -132,16 +131,16 @@ Now we want to install PDFgui from conda-forge: ::
 Build from source
 ~~~~~~~~~~~~~~~~~
 
-For advanced users, obtain the source archive, and in the ``diffpy.pdffit2`` directory, run ::
+For advanced users, obtain the source archive, and in the ``diffpy.pdfgui`` directory, run ::
 
-        conda create -n diffpy.pdffit2_env python=3.13 \
+        conda create -n diffpy.pdfgui_env python=3.13 \
                 --file requirements/test.txt \
                 --file requirements/conda.txt \
                 --file requirements/build.txt
 
 Activate the environment, build the package, and run unit tests by following commands sequentially: ::
 
-        conda activate diffpy.pdffit2_env
+        conda activate diffpy.pdfgui_env
         pip install . --no-deps
         pytest
 

@@ -97,12 +97,12 @@ it does not encapsulate all the capabilities available within the modeling
 engine, such as calculation of differential PDFs, handling atoms with special
 scattering properties, etc.
 
-Advanced usage of PDFfit2 engine to resolve any such special modeling need
-that user may have is available through usage of Python scripts in the expert
-command line mode, similar to that featured in the PDFFIT program. Handling
-these situations requires de-tailed knowledge of the PDFfit2 syntax based on
-Python, which is beyond the scope of this user guide and will be described
-elsewhere.
-Refer to the `PDFfit2 API <https://www.diffpy.org/doc/pdffit2>`_
+Advanced usage of the DiffPy-CMI back end to resolve such special modeling
+needs is available through Python scripts in expert command line mode.
+Handling these situations requires detailed knowledge of ``diffpy.srreal``
+and ``diffpy.srfit``, which is beyond the scope of this user guide and is
+documented with those packages.
+Refer to the `diffpy.srreal documentation <https://www.diffpy.org/diffpy.srreal/>`_,
+the `diffpy.srfit documentation <https://www.diffpy.org/diffpy.srfit/>`_,
 and the `diffpy-users group <https://groups.google.com/d/forum/diffpy-users>`_
-for help with PDFfit2 scripting.
+for help with CMI scripting.

@@ -3,15 +3,13 @@
 """Extract the shortest Mn-O bond lengths from all fits in PDFgui
 project.
 
-This script loops through all refined phases in PDFgui project and
-calculates their shortest Mn-O bond lengths using diffpy.pdffit2
-library.  The results are plotted versus temperature and saved to "mno-
-bond-lengths.dat" file.
+This script loops through all refined phases in a PDFgui project and
+calculates their shortest Mn-O bond lengths using the structure objects
+stored in the project.  The results are plotted versus temperature and
+saved to "mno-bond-lengths.dat" file.
 """
 
 import pylab
-
-from diffpy.pdffit2 import PdfFit
 
 # Import tui (Text User Interface) functions from diffpy.pdfgui
 from diffpy.pdfgui import tui
@@ -24,15 +22,6 @@ output_file = "mno-bond-lengths.dat"
 # load project file
 prj = tui.LoadProject(project_file)
 
-# Define a function for calculating shortest MnO bond length
-# using diffpy.pdffit2
-
-# Create a PDF calculator object that will be used in that function.
-
-
-pf = PdfFit()
-
-
 def shortestBond_MnO(stru):
     """Extract the shortest MnO bond length in a structure.
 
@@ -40,10 +29,17 @@ def shortestBond_MnO(stru):
 
     Return the shortest bond length.
     """
-    pf.reset()
-    pf.add_structure(stru)
-    bnds = pf.bond_length_types("Mn", "O", 0.01, 3)
-    return bnds["dij"][0]
+    lengths = []
+    for i, atomi in enumerate(stru):
+        if atomi.element != "Mn":
+            continue
+        for j, atomj in enumerate(stru):
+            if atomj.element != "O":
+                continue
+            lengths.append(stru.distance(i, j))
+    if not lengths:
+        raise RuntimeError("No Mn-O bonds found.")
+    return min(lengths)
 
 
 # Extract temperatures from PDFgui project to Python list.

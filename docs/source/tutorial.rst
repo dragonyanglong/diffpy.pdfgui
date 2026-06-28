@@ -45,7 +45,7 @@ bar features icons for commonly used operations: creating a new project,
 opening an existing project, saving a project, executing a refinement or
 calculation, stopping a refinement or calculation, and making a quick plot. The
 four panes consist of the ``Fit Tree``, ``Plot Control``, the ``Current Action``
-pane, and the ``PDFfit2 Output`` panel.
+pane, and the ``DiffPy-CMI Output`` panel.
 
 .. figure:: images/fig2-01.png
    :align: center
@@ -60,8 +60,8 @@ various fit-related parameters. The content of the ``Current Action`` panel
 changes as the refinement is being set up. It is a functional panel through
 which the user configures the fit attributes, sets the fit constraints,
 reviews the fit settings, displays fitting results, and also carries out
-other setup steps. The progress of the PDFfit2 refinement engine is displayed
-in the ``PDFfit2 output`` panel.
+other setup steps. The progress of the DiffPy-CMI refinement engine is displayed
+in the ``DiffPy-CMI output`` panel.
 
 
 
@@ -297,7 +297,7 @@ Procedure:
        |gear| on the toolbar and watch the fit progress in the terminal window.
        The refinement can be stopped prematurely by clicking on the “stop”
        icon |stop| on the tool bar. During the refinement the refinement
-       progress will be directly reported in the PDFfit2 Output panel.
+       progress will be directly reported in the DiffPy-CMI Output panel.
 
 
        After the fitting is completed, the fit summary is provided in the “
@@ -308,7 +308,7 @@ Procedure:
 	:align: center
 	:figwidth: 100%
 
-	Figure 1.7:  Refinement progress is displayed in the PDFfit2 Output
+	Figure 1.7:  Refinement progress is displayed in the DiffPy-CMI Output
 	panel.
 
 

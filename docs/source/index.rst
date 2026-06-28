@@ -14,14 +14,15 @@ Getting started
 ===============
 
 For users who do not have the expertise or necessity for command
-line analysis, PDFgui is a convenient and easy to use graphical front
-end for the PDFfit2 refinement program. It is capable of full-profile
-fitting of the atomic pair distribution function (PDF) derived from x-ray
-or neutron diffraction data and comes with built in graphical and structure
-visualization capabilities.
+line analysis, PDFgui is a convenient and easy to use graphical interface
+for atomic pair distribution function modeling. It is capable of
+full-profile fitting of the PDF derived from x-ray or neutron diffraction
+data and comes with built in graphical and structure visualization
+capabilities.
 
-PDFgui is a friendly interface to the PDFfit2 refinement engine, with many
-powerful extensions. To get started, follow the :ref:`tutorial`.
+PDFgui uses the DiffPy-CMI back end, with ``diffpy.srreal`` for PDF
+calculation and ``diffpy.srfit`` for fitting. To get started, follow the
+:ref:`tutorial`.
 
 =======
 Authors
