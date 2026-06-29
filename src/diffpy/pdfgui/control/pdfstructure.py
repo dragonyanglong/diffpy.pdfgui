@@ -113,7 +113,9 @@ class PDFStructure(PDFComponent, PDFFitStructure):
             pvar = parenthesis.group(1)
             idx = int(parenthesis.group(2))
             atom = self[idx - 1]
-            if pvar == "x":
+            if pvar in ("uintra", "uinter"):
+                self.pdffit[pvar] = fvalue
+            elif pvar == "x":
                 atom.xyz[0] = fvalue
             elif pvar == "y":
                 atom.xyz[1] = fvalue
@@ -166,7 +168,9 @@ class PDFStructure(PDFComponent, PDFFitStructure):
             pvar = parenthesis.group(1)
             idx = int(parenthesis.group(2))
             atom = self[idx - 1]
-            if pvar == "x":
+            if pvar in ("uintra", "uinter"):
+                value = self.pdffit[pvar]
+            elif pvar == "x":
                 value = atom.xyz[0]
             elif pvar == "y":
                 value = atom.xyz[1]

@@ -397,17 +397,11 @@ class PhaseConstraintsPanel(wx.Panel, PDFPanel):
         return
 
     def _refreshMolecularConstraintColumns(self):
-        """Populate molecular membership and shared U constraints."""
+        """Populate molecular membership and row-level U constraints."""
         if not self.structure or not self.structure.hasMolecularMode():
             return
         molecule_rows = set(self.structure.getMoleculeAtomIndices())
         gray = wx.SystemSettings.GetColour(wx.SYS_COLOUR_GRAYTEXT)
-        uintra = self.constraints.get("uintra")
-        uinter = self.constraints.get("uinter")
-        values = {
-            self.UINTRA_COL: uintra.formula if uintra else "",
-            self.UINTER_COL: uinter.formula if uinter else "",
-        }
 
         for row in range(self.gridAtoms.GetNumberRows()):
             is_molecule = row in molecule_rows
@@ -417,7 +411,9 @@ class PhaseConstraintsPanel(wx.Panel, PDFPanel):
             self.gridAtoms.SetReadOnly(row, self.MOLECULE_COL, True)
             self.gridAtoms.SetCellBackgroundColour(row, self.MOLECULE_COL, gray)
             for col in (self.UINTRA_COL, self.UINTER_COL):
-                self.gridAtoms.SetCellValue(row, col, values[col] if is_molecule else "")
+                constraint = self.constraints.get(self._molecularConstraintKey(row, col))
+                value = constraint.formula if constraint and is_molecule else ""
+                self.gridAtoms.SetCellValue(row, col, value)
                 self.gridAtoms.SetReadOnly(row, col, not is_molecule)
                 self.gridAtoms.SetCellBackgroundColour(row, col, wx.NullColour if is_molecule else gray)
         return
@@ -485,18 +481,21 @@ class PhaseConstraintsPanel(wx.Panel, PDFPanel):
         )
 
     def _applyMolecularConstraintCellChange(self, row, col, value):
-        """Update a shared molecular U constraint."""
+        """Update a row-level molecular U constraint."""
         if row not in set(self.structure.getMoleculeAtomIndices()):
             return ""
-        key = {self.UINTRA_COL: "uintra", self.UINTER_COL: "uinter"}[col]
+        key = self._molecularConstraintKey(row, col)
         formula = value.strip()
         if formula:
             self.constraints[key] = Constraint(formula)
-            wx.CallAfter(self.refresh)
             return self.constraints[key].formula
         self.constraints.pop(key, None)
-        wx.CallAfter(self.refresh)
         return ""
+
+    def _molecularConstraintKey(self, row, col):
+        """Return the constraint key for a molecular U cell."""
+        var = {self.UINTRA_COL: "uintra", self.UINTER_COL: "uinter"}[col]
+        return "%s(%i)" % (var, row + 1)
 
     # ########################################################################
     # Event Handlers

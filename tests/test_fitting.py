@@ -418,6 +418,27 @@ def test_molecular_u_constraints_map_to_cmi_generators():
     assert all(atom.U11.value == pytest.approx(0.03) for atom in gmp_atoms)
 
 
+def test_molecular_row_u_constraints_map_only_selected_atoms():
+    _, fitting, structure, _ = make_ni_fit("cmi-fit-molecular-row-u")
+    structure.setMolecularMode(True)
+    structure.setMoleculeAtoms("1:2")
+    structure.constraints["uintra(1)"] = Constraint("@1")
+    structure.constraints["uinter(2)"] = Constraint("@2")
+
+    configure_with_parameter_values(fitting, {1: 0.007, 2: 0.04})
+
+    by_role = {context["molecular_role"]: context["generator"] for context in fitting._cmicontexts[0]["generators"]}
+    gm_atoms = by_role["gm"].phase.getScatterers()
+    gc_atoms = by_role["gc"].phase.getScatterers()
+    gmp_atoms = by_role["gmp"].phase.getScatterers()
+    assert gm_atoms[0].U11.value == pytest.approx(0.007)
+    assert gm_atoms[1].U11.value == pytest.approx(structure.getvar("uintra"))
+    assert gc_atoms[0].U11.value == pytest.approx(structure.getvar("uinter"))
+    assert gc_atoms[1].U11.value == pytest.approx(0.04)
+    assert gmp_atoms[0].U11.value == pytest.approx(structure.getvar("uinter"))
+    assert gmp_atoms[1].U11.value == pytest.approx(0.04)
+
+
 def test_molecular_mode_skips_selected_atom_adp_constraints():
     _, fitting, structure, _ = make_ni_fit("cmi-fit-molecular-adp-skip")
     structure.setMolecularMode(True)

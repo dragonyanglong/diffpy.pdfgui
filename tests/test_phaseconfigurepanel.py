@@ -228,8 +228,38 @@ class TestPhaseConfigurePanel(GUITestCase):
         constraints_panel.applyCellChange(0, constraints_panel.UINTRA_COL, "@1")
         constraints_panel.applyCellChange(1, constraints_panel.UINTER_COL, "@2")
 
-        self.assertEqual("@1", constraints_panel.constraints["uintra"].formula)
-        self.assertEqual("@2", constraints_panel.constraints["uinter"].formula)
+        self.assertEqual("@1", constraints_panel.constraints["uintra(1)"].formula)
+        self.assertEqual("@2", constraints_panel.constraints["uinter(2)"].formula)
+        return
+
+    def test_molecular_constraints_fill_only_selected_u_cells(self):
+        "check batch filling molecular U constraints does not affect unselected rows"
+        tree = self.frame.treeCtrlMain
+        fit = tree.AddFit("Molecular Batch Constraint Fit")
+        phase = tree.AddPhase(fit, "Ni.stru", filename=datafile("Ni.stru"))
+        structure = tree.GetControlData(phase)
+        structure.setMolecularMode(True)
+        structure.setMoleculeAtoms("1:3")
+        tree.UnselectAll()
+        self.frame.makeTreeSelection(phase)
+
+        phasepanel = self.frame.rightPanel
+        phasepanel.notebook_phase.SetSelection(1)
+        phasepanel.focusedId = 1
+        phasepanel.refresh()
+        constraints_panel = phasepanel.notebook_phase.GetPage(1)
+        constraints_panel._selectedCells = [
+            (0, constraints_panel.UINTRA_COL),
+            (1, constraints_panel.UINTRA_COL),
+        ]
+
+        constraints_panel.fillCells("@11")
+        constraints_panel.refresh()
+
+        self.assertEqual("@11", constraints_panel.gridAtoms.GetCellValue(0, constraints_panel.UINTRA_COL))
+        self.assertEqual("@11", constraints_panel.gridAtoms.GetCellValue(1, constraints_panel.UINTRA_COL))
+        self.assertEqual("", constraints_panel.gridAtoms.GetCellValue(2, constraints_panel.UINTRA_COL))
+        self.assertEqual(["uintra(1)", "uintra(2)"], sorted(constraints_panel.constraints))
         return
 
     def test_onCellRightClick(self):

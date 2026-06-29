@@ -1539,9 +1539,13 @@ class Fitting(Organizer):
                 else:
                     handled = False
             elif key_ref == 'uintra':
-                molecular_u_applied = self._constrainCMIMolecularU(target, var_name, roles=("gm",)) or molecular_u_applied
+                molecular_u_applied = self._constrainCMIMolecularU(
+                    target, var_name, roles=("gm",), original_index=_oneBasedToZeroBased(key_arg)
+                ) or molecular_u_applied
             elif key_ref == 'uinter':
-                molecular_u_applied = self._constrainCMIMolecularU(target, var_name, roles=("gc", "gmp")) or molecular_u_applied
+                molecular_u_applied = self._constrainCMIMolecularU(
+                    target, var_name, roles=("gc", "gmp"), original_index=_oneBasedToZeroBased(key_arg)
+                ) or molecular_u_applied
             elif key_ref == 'u11':
                 if self._isMolecularAtomADPConstraint(target, key_ref, key_arg):
                     continue
@@ -1621,16 +1625,21 @@ class Fitting(Organizer):
             return None
         return atoms[atom_map.index(original_index)]
 
-    def _constrainCMIMolecularU(self, target, var_name, roles):
+    def _constrainCMIMolecularU(self, target, var_name, roles, original_index=None):
         """Constrain molecular mode isotropic ADP parameters on one target."""
         if target.get("molecular_role") not in roles:
             return False
         atoms = target["generator"].phase.getScatterers()
-        atom_indices = range(len(atoms))
-        if target.get("molecular_role") == "gc":
-            selected = set(target["structure"].getMoleculeAtomIndices())
-            atom_map = target.get("atom_map") or list(range(len(atoms)))
+        atom_map = target.get("atom_map") or list(range(len(atoms)))
+        selected = set(target["structure"].getMoleculeAtomIndices())
+        if original_index is not None:
+            if original_index not in selected or original_index not in atom_map:
+                return False
+            atom_indices = [atom_map.index(original_index)]
+        elif target.get("molecular_role") == "gc":
             atom_indices = [idx for idx, original_idx in enumerate(atom_map) if original_idx in selected]
+        else:
+            atom_indices = range(len(atoms))
         for idx in atom_indices:
             atom = atoms[idx]
             self.cmirecipe.constrain(atom.U11, var_name)
@@ -1687,16 +1696,21 @@ class Fitting(Organizer):
 
 # Long helper routines
 def _convertCallable(var):
-     """Convert an object to the result of its call when callable.
+    """Convert an object to the result of its call when callable.
 
-     var -- string or callable object that returns string
+    var -- string or callable object that returns string
 
-     Return var or var().
-     """
-     if callable(var):
-         rv = var()
-     else:
-         rv = var
-     return rv
+    Return var or var().
+    """
+    if callable(var):
+        rv = var()
+    else:
+        rv = var
+    return rv
+
+
+def _oneBasedToZeroBased(index):
+    """Convert optional one-based atom index to zero-based index."""
+    return None if index is None else index - 1
 
 # End of file
