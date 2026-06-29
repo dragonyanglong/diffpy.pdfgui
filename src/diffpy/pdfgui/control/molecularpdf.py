@@ -21,6 +21,8 @@ DEFAULT_BOND_TOLERANCE = 0.45
 DEFAULT_COVALENT_RADIUS = 0.77
 
 
+# Average covalent radii in Angstrom. Shannon radii are ionic/crystal radii
+# and are not appropriate for covalent bond graph detection in organic crystals.
 _COVALENT_RADII = {
     "H": 0.31,
     "B": 0.84,
