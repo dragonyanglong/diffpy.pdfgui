@@ -170,9 +170,7 @@ class Calculation(PDFComponent):
         elif self.stype != "X":
             raise ControlValueError("Unknown scattering type %r" % self.stype)
 
-        qmax = self.qmax
-        if self.pctype == "DPC" and qmax <= 0.0:
-            qmax = self.DEBYE_UNTRUNCATED_QMAX
+        qmax = self._calculationQmax()
         pc.qmax = qmax
         pc.qmin = self.qmin
         pc.qdamp = self.qdamp
@@ -182,6 +180,10 @@ class Calculation(PDFComponent):
         pc.rstep = self.rstep
         pc.scale = self.dscale
         return pc
+
+    def _calculationQmax(self):
+        """Return internal qmax value for PDF calculation engines."""
+        return self.DEBYE_UNTRUNCATED_QMAX if self.qmax <= 0.0 else self.qmax
 
     def _newDebyeCalculator(self):
         """Create and configure a Debye PDF calculator."""
@@ -221,11 +223,11 @@ class Calculation(PDFComponent):
         setAtomIsotropicU(atom, uiso)
         return
 
-    def _moleculeStructure(self, struc, uiso):
+    def _molecularStructure(self, struc, uiso):
         """Return selected molecule atoms as an isolated structure copy."""
         return moleculeStructure(struc, uiso)[0]
 
-    def _newCMIPDFGenerator(self, name, pctype):
+    def _newMolecularCMIPDFGenerator(self, name, pctype):
         """Create and configure a srfit PDF generator for molecular calculation."""
         if pctype == "PC":
             generator = PDFGenerator(name)
@@ -237,17 +239,14 @@ class Calculation(PDFComponent):
             generator.setScatteringType("N")
         elif self.stype != "X":
             raise ControlValueError("Unknown scattering type %r" % self.stype)
-        qmax = self.qmax
-        if qmax <= 0.0:
-            qmax = self.DEBYE_UNTRUNCATED_QMAX
-        generator.setQmax(qmax)
+        generator.setQmax(self._calculationQmax())
         generator.setQmin(self.qmin)
         generator.qdamp.value = self.qdamp
         generator.qbroad.value = self.qbroad
         generator.scale.value = self.dscale
         return generator
 
-    def _configureCMIPhaseGenerator(self, generator, struc):
+    def _configureMolecularCMIPhaseGenerator(self, generator, struc):
         """Apply phase-specific PDFgui options to a molecular generator."""
         generator.delta1.value = struc.getvar("delta1")
         generator.delta2.value = struc.getvar("delta2")
@@ -266,21 +265,21 @@ class Calculation(PDFComponent):
         uintra = struc.getvar("uintra")
         uinter = struc.getvar("uinter")
         molecule_indices = struc.getMoleculeAtomIndices()
-        molecule_intra = self._moleculeStructure(struc, uintra)
+        molecule_intra = self._molecularStructure(struc, uintra)
         crystal_inter = self._structureWithSelectedIsotropicU(struc, uinter, molecule_indices)
-        molecule_inter = self._moleculeStructure(struc, uinter)
+        molecule_inter = self._molecularStructure(struc, uinter)
 
         r_gc = numpy.arange(self.rmin, self.rmax, self.rstep)
-        gm_calc = self._newCMIPDFGenerator("gm", "DPC")
-        gc_calc = self._newCMIPDFGenerator("gc", self.pctype)
-        gmp_calc = self._newCMIPDFGenerator("gmp", "DPC")
+        gm_calc = self._newMolecularCMIPDFGenerator("gm", "DPC")
+        gc_calc = self._newMolecularCMIPDFGenerator("gc", self.pctype)
+        gmp_calc = self._newMolecularCMIPDFGenerator("gmp", "DPC")
         for generator, phase in (
             (gm_calc, molecule_intra),
             (gc_calc, crystal_inter),
             (gmp_calc, molecule_inter),
         ):
             generator.setStructure(phase)
-            self._configureCMIPhaseGenerator(generator, struc)
+            self._configureMolecularCMIPhaseGenerator(generator, struc)
 
         g_gm = gm_calc(r_gc)
         g_gc = gc_calc(r_gc)
