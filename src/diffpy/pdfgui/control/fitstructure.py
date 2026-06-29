@@ -83,6 +83,16 @@ class FitStructure(PDFStructure):
         self.initial.pdffit["uinter"] = 0.01
         return
 
+    def _ensure_molecular_defaults(self):
+        """Ensure molecular PDF fields exist after reading older structures."""
+        if not hasattr(self, "molecular_mode"):
+            self.molecular_mode = False
+        if not hasattr(self, "molecule_atoms"):
+            self.molecule_atoms = "all"
+        self.initial.pdffit.setdefault("uintra", 0.001)
+        self.initial.pdffit.setdefault("uinter", 0.01)
+        return
+
     def _set_cartesian_coordinates(self, enabled):
         """Mark structure coordinates as Cartesian-only."""
         self.cartesian_coordinates = bool(enabled)
@@ -172,6 +182,7 @@ class FitStructure(PDFStructure):
         # FIXME Temporary workaround to prevent forced isotropy of the Uij
         # values.  To be removed and handled by atom isotropy column.
         self.anisotropy = True
+        self._ensure_molecular_defaults()
         return p
 
     def readStr(self, s, format="auto"):
@@ -189,6 +200,7 @@ class FitStructure(PDFStructure):
         # FIXME Temporary workaround to prevent forced isotropy of the Uij
         # values.  To be removed and handled by atom isotropy column.
         self.anisotropy = True
+        self._ensure_molecular_defaults()
         return p
 
     def __getattr__(self, name):
@@ -864,6 +876,7 @@ class FitStructure(PDFStructure):
         for key in ("uintra", "uinter"):
             if key in rootDict:
                 self.initial.pdffit[key] = float(asunicode(z.read(subpath + key)))
+        self._ensure_molecular_defaults()
         return
 
     def save(self, z, subpath):
@@ -894,6 +907,7 @@ class FitStructure(PDFStructure):
             z.writestr(subpath + "molecular_mode", "1")
         if self.getMoleculeAtoms() != "all":
             z.writestr(subpath + "molecule_atoms", self.getMoleculeAtoms())
+        self._ensure_molecular_defaults()
         z.writestr(subpath + "uintra", "%g" % self.initial.pdffit["uintra"])
         z.writestr(subpath + "uinter", "%g" % self.initial.pdffit["uinter"])
         return

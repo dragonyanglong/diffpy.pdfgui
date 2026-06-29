@@ -19,6 +19,7 @@ import pickle
 import re
 import threading
 import time
+import copy
 
 from diffpy.pdfgui.control.controlerrors import ControlError, ControlStatusError, ControlValueError
 from diffpy.pdfgui.control.organizer import Organizer
@@ -412,14 +413,15 @@ class Fitting(Organizer):
         # This status will mandate allocation of a new CMI recipe.
         self.__changeStatus(fitStatus=Fitting.INITIALIZED)
 
-    def _newCMIPDFGenerator(self, name, dataset):
+    def _newCMIPDFGenerator(self, name, dataset, pctype=None):
         """Create and configure a srfit PDF generator for dataset."""
-        if dataset.pctype == "PC":
+        pctype = pctype or dataset.pctype
+        if pctype == "PC":
             generator = PDFGenerator(name)
-        elif dataset.pctype == "DPC":
+        elif pctype == "DPC":
             generator = DebyePDFGenerator(name)
         else:
-            raise ControlValueError("Unknown PDF calculator type %r" % dataset.pctype)
+            raise ControlValueError("Unknown PDF calculator type %r" % pctype)
 
         if dataset.stype == "X":
             pass
@@ -434,7 +436,7 @@ class Fitting(Organizer):
         generator.qbroad.value = dataset.qbroad
         return generator
 
-    def _configureCMIPhaseGenerator(self, generator, struc):
+    def _configureCMIPhaseGenerator(self, generator, struc, apply_pair_selection=True, apply_sharpness=True):
         """Apply phase-specific PDFgui options to a srfit PDF generator."""
         generator.delta1.value = struc.getvar("delta1")
         generator.delta2.value = struc.getvar("delta2")
@@ -445,12 +447,35 @@ class Fitting(Organizer):
         if struc.getvar("stepcut"):
             calculator.addEnvelope("stepcut")
             calculator.stepcut = struc.getvar("stepcut")
-        sharp_model = apply_pdffit_sharpness(calculator, struc, force="sratio" in struc.constraints)
+        sharp_model = None
+        if apply_sharpness:
+            sharp_model = apply_pdffit_sharpness(calculator, struc, force="sratio" in struc.constraints)
         if sharp_model is not None:
             self._bindCMISharpPeakWidthParameters(generator, sharp_model)
             generator.addParameter(ParameterAdapter("sratio", sharp_model, attr="sratio"))
-        struc.applyCMIPairSelection(calculator)
+        if apply_pair_selection:
+            struc.applyCMIPairSelection(calculator)
         return
+
+    def _structureWithIsotropicU(self, struc, uiso):
+        """Return a structure copy with all atoms set to isotropic ADP."""
+        rv = struc.copy()
+        for atom in rv:
+            atom.U[0, 0] = uiso
+            atom.U[1, 1] = uiso
+            atom.U[2, 2] = uiso
+            atom.U[0, 1] = atom.U[1, 0] = 0.0
+            atom.U[0, 2] = atom.U[2, 0] = 0.0
+            atom.U[1, 2] = atom.U[2, 1] = 0.0
+        return rv
+
+    def _moleculeStructure(self, struc, uiso):
+        """Return selected molecule atoms as an isolated structure copy."""
+        rv = self._structureWithIsotropicU(struc, uiso)
+        indices = struc.getMoleculeAtomIndices()
+        selected = set(indices)
+        rv[:] = [copy.deepcopy(atom) for idx, atom in enumerate(rv) if idx in selected]
+        return rv, indices
 
     def _bindCMISharpPeakWidthParameters(self, generator, sharp_model):
         """Bind srfit peak-width parameters after installing sharp model."""
@@ -474,20 +499,29 @@ class Fitting(Organizer):
         generators = []
         equation_terms = []
         for sidx, struc in enumerate(self.strucs):
-            generator = self._newCMIPDFGenerator("cmipdfgen_%i_%i" % (didx, sidx), dataset)
-            generator.setStructure(struc)
-            self._configureCMIPhaseGenerator(generator, struc)
-            contribution.addProfileGenerator(generator)
             scale_name = "pscale_%i" % sidx
             contribution.newParameter(scale_name, struc.getvar("pscale"))
-            equation_terms.append("%s * %s" % (scale_name, generator.name))
-            generators.append(
-                {
-                    "structure": struc,
-                    "generator": generator,
-                    "phase_scale": getattr(contribution, scale_name),
-                }
-            )
+            phase_scale = getattr(contribution, scale_name)
+            if struc.hasMolecularMode():
+                molecular_term, molecular_generators = self._configureCMIMolecularPhase(
+                    didx, sidx, dataset, struc, contribution, phase_scale
+                )
+                equation_terms.append("%s * (%s)" % (scale_name, molecular_term))
+                generators.extend(molecular_generators)
+            else:
+                generator = self._newCMIPDFGenerator("cmipdfgen_%i_%i" % (didx, sidx), dataset)
+                generator.setStructure(struc)
+                self._configureCMIPhaseGenerator(generator, struc)
+                contribution.addProfileGenerator(generator)
+                equation_terms.append("%s * %s" % (scale_name, generator.name))
+                generators.append(
+                    {
+                        "structure": struc,
+                        "generator": generator,
+                        "phase_scale": phase_scale,
+                        "atom_map": list(range(len(struc))),
+                    }
+                )
 
         contribution.setEquation("scale * (%s)" % " + ".join(equation_terms))
         return {
@@ -496,6 +530,40 @@ class Fitting(Organizer):
             "contribution": contribution,
             "generators": generators,
         }
+
+    def _configureCMIMolecularPhase(self, didx, sidx, dataset, struc, contribution, phase_scale):
+        """Build Gm + Gc - Gmprime generators for one molecular phase."""
+        molecule_intra, molecule_indices = self._moleculeStructure(struc, struc.getvar("uintra"))
+        crystal_inter = self._structureWithIsotropicU(struc, struc.getvar("uinter"))
+        molecule_inter, _ = self._moleculeStructure(struc, struc.getvar("uinter"))
+        specs = [
+            ("gm", "DPC", molecule_intra, molecule_indices),
+            ("gc", dataset.pctype, crystal_inter, list(range(len(struc)))),
+            ("gmp", "DPC", molecule_inter, molecule_indices),
+        ]
+        generator_contexts = []
+        term_names = {}
+        for role, pctype, phase, atom_map in specs:
+            generator = self._newCMIPDFGenerator("cmipdfgen_%i_%i_%s" % (didx, sidx, role), dataset, pctype=pctype)
+            generator.setStructure(phase)
+            self._configureCMIPhaseGenerator(
+                generator,
+                struc,
+                apply_pair_selection=False,
+                apply_sharpness=False,
+            )
+            contribution.addProfileGenerator(generator)
+            term_names[role] = generator.name
+            generator_contexts.append(
+                {
+                    "structure": struc,
+                    "generator": generator,
+                    "phase_scale": phase_scale,
+                    "atom_map": atom_map,
+                    "molecular_role": role,
+                }
+            )
+        return "%s + %s - %s" % (term_names["gm"], term_names["gc"], term_names["gmp"]), generator_contexts
 
     def run(self):
         """Function to be run in daemon thread."""
@@ -1410,12 +1478,17 @@ class Fitting(Organizer):
     def _constrainCMIStructureTargets(self, key, key_ref, key_arg, var_name, targets):
         """Apply a structure-level constraint to srfit generator targets."""
         handled = True
+        constrained_phase_scales = set()
+        molecular_u_applied = False
         for target in targets:
             generator = target["generator"]
             lat = generator.phase.getLattice()
             atoms = generator.phase.getScatterers()
             if key_ref == 'pscale':
-                self.cmirecipe.constrain(target["phase_scale"], var_name)
+                scale_id = id(target["phase_scale"])
+                if scale_id not in constrained_phase_scales:
+                    self.cmirecipe.constrain(target["phase_scale"], var_name)
+                    constrained_phase_scales.add(scale_id)
             elif key_ref == 'lat':
                 if key_arg == 1:
                     self.cmirecipe.constrain(lat.a, var_name)
@@ -1440,31 +1513,78 @@ class Fitting(Organizer):
                     self.cmirecipe.constrain(generator.sratio, var_name)
                 else:
                     handled = False
+            elif key_ref == 'uintra':
+                molecular_u_applied = self._constrainCMIMolecularU(target, var_name, roles=("gm",)) or molecular_u_applied
+            elif key_ref == 'uinter':
+                molecular_u_applied = self._constrainCMIMolecularU(target, var_name, roles=("gc", "gmp")) or molecular_u_applied
             elif key_ref == 'u11':
-                self.cmirecipe.constrain(atoms[key_arg - 1].U11, var_name)
+                atom = self._targetCMIAtom(target, atoms, key_arg)
+                if atom is not None:
+                    self.cmirecipe.constrain(atom.U11, var_name)
             elif key_ref == 'u22':
-                self.cmirecipe.constrain(atoms[key_arg - 1].U22, var_name)
+                atom = self._targetCMIAtom(target, atoms, key_arg)
+                if atom is not None:
+                    self.cmirecipe.constrain(atom.U22, var_name)
             elif key_ref == 'u33':
-                self.cmirecipe.constrain(atoms[key_arg - 1].U33, var_name)
+                atom = self._targetCMIAtom(target, atoms, key_arg)
+                if atom is not None:
+                    self.cmirecipe.constrain(atom.U33, var_name)
             elif key_ref == 'u12':
-                self.cmirecipe.constrain(atoms[key_arg - 1].U12, var_name)
+                atom = self._targetCMIAtom(target, atoms, key_arg)
+                if atom is not None:
+                    self.cmirecipe.constrain(atom.U12, var_name)
             elif key_ref == 'u13':
-                self.cmirecipe.constrain(atoms[key_arg - 1].U13, var_name)
+                atom = self._targetCMIAtom(target, atoms, key_arg)
+                if atom is not None:
+                    self.cmirecipe.constrain(atom.U13, var_name)
             elif key_ref == 'u23':
-                self.cmirecipe.constrain(atoms[key_arg - 1].U23, var_name)
+                atom = self._targetCMIAtom(target, atoms, key_arg)
+                if atom is not None:
+                    self.cmirecipe.constrain(atom.U23, var_name)
             elif key_ref == 'x':
-                self.cmirecipe.constrain(atoms[key_arg - 1].x, var_name)
+                atom = self._targetCMIAtom(target, atoms, key_arg)
+                if atom is not None:
+                    self.cmirecipe.constrain(atom.x, var_name)
             elif key_ref == 'y':
-                self.cmirecipe.constrain(atoms[key_arg - 1].y, var_name)
+                atom = self._targetCMIAtom(target, atoms, key_arg)
+                if atom is not None:
+                    self.cmirecipe.constrain(atom.y, var_name)
             elif key_ref == 'z':
-                self.cmirecipe.constrain(atoms[key_arg - 1].z, var_name)
+                atom = self._targetCMIAtom(target, atoms, key_arg)
+                if atom is not None:
+                    self.cmirecipe.constrain(atom.z, var_name)
             elif key_ref == 'occ':
-                self.cmirecipe.constrain(atoms[key_arg - 1].occupancy, var_name)
+                atom = self._targetCMIAtom(target, atoms, key_arg)
+                if atom is not None:
+                    self.cmirecipe.constrain(atom.occupancy, var_name)
             else:
                 handled = False
+        if key_ref in ("uintra", "uinter") and not molecular_u_applied:
+            handled = False
         if not handled:
             raise ControlValueError("Unsupported CMI constraint variable %r" % key)
         return
+
+    def _targetCMIAtom(self, target, atoms, key_arg):
+        """Return generator atom matching a one-based original atom index."""
+        atom_map = target.get("atom_map")
+        original_index = key_arg - 1
+        if atom_map is None:
+            return atoms[original_index]
+        if original_index not in atom_map:
+            return None
+        return atoms[atom_map.index(original_index)]
+
+    def _constrainCMIMolecularU(self, target, var_name, roles):
+        """Constrain molecular mode isotropic ADP parameters on one target."""
+        if target.get("molecular_role") not in roles:
+            return False
+        atoms = target["generator"].phase.getScatterers()
+        for atom in atoms:
+            self.cmirecipe.constrain(atom.U11, var_name)
+            self.cmirecipe.constrain(atom.U22, var_name)
+            self.cmirecipe.constrain(atom.U33, var_name)
+        return True
 
     def _constrainCMIDataSetTargets(self, key, key_ref, var_name, targets):
         """Apply a dataset-level constraint to srfit contribution targets."""

@@ -375,6 +375,46 @@ def test_pair_selection_changes_cmi_fit_generator_result():
     assert pair_dataset.Gcalc != all_dataset.Gcalc
 
 
+def test_molecular_mode_builds_three_cmi_generators():
+    _, fitting, structure, dataset = make_ni_fit("cmi-fit-molecular")
+    structure.setMolecularMode(True)
+    structure.setMoleculeAtoms("1:2")
+    structure.setvar("uintra", 0.002)
+    structure.setvar("uinter", 0.02)
+    dataset.fitrmax = 5.0
+
+    fitting.getServer()
+    fitting.configure()
+
+    generator_contexts = fitting._cmicontexts[0]["generators"]
+    assert [context["molecular_role"] for context in generator_contexts] == ["gm", "gc", "gmp"]
+    assert [context["atom_map"] for context in generator_contexts] == [[0, 1], [0, 1, 2, 3], [0, 1]]
+    assert fitting.refine_step() is True
+    assert len(dataset.Gcalc) == len(dataset.crw)
+
+
+def test_molecular_u_constraints_map_to_cmi_generators():
+    _, fitting, structure, _ = make_ni_fit("cmi-fit-molecular-u")
+    structure.setMolecularMode(True)
+    structure.setMoleculeAtoms("1:2")
+    structure.constraints["uintra"] = Constraint("@1")
+    structure.constraints["uinter"] = Constraint("@2")
+
+    configure_with_parameter_values(fitting, {1: 0.003, 2: 0.03})
+
+    by_role = {context["molecular_role"]: context["generator"] for context in fitting._cmicontexts[0]["generators"]}
+    gm_atoms = by_role["gm"].phase.getScatterers()
+    gc_atoms = by_role["gc"].phase.getScatterers()
+    gmp_atoms = by_role["gmp"].phase.getScatterers()
+    assert all(atom.U11.value == pytest.approx(0.003) for atom in gm_atoms)
+    assert all(atom.U22.value == pytest.approx(0.003) for atom in gm_atoms)
+    assert all(atom.U33.value == pytest.approx(0.003) for atom in gm_atoms)
+    assert all(atom.U11.value == pytest.approx(0.03) for atom in gc_atoms)
+    assert all(atom.U22.value == pytest.approx(0.03) for atom in gc_atoms)
+    assert all(atom.U33.value == pytest.approx(0.03) for atom in gc_atoms)
+    assert all(atom.U11.value == pytest.approx(0.03) for atom in gmp_atoms)
+
+
 def test_cmi_refinement_results_survive_project_save_load(tmp_path):
     control, fitting, structure, dataset = make_ni_fit("cmi-fit-save-load")
     structure.constraints["lat(1)"] = Constraint("@1")
