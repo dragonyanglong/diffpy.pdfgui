@@ -65,12 +65,21 @@ class TestMainFrame(GUITestCase):
         self.assertIs(self.frame.toolBar.GetParent(), self.frame.toolBarPanel)
         return
 
-    def test_phases_menu_has_new_molecular_phase_second(self):
-        "check Phases menu exposes New Molecular Phase as the second row"
+    def test_fits_menu_has_new_molecular_fit_second(self):
+        "check Fits menu exposes New Molecular Fit as the second row"
+        items = self.frame.fitsMenu.GetMenuItems()
+        self.assertEqual("New Fit", items[0].GetItemLabelText())
+        self.assertEqual("New Molecular Fit", items[1].GetItemLabelText())
+        self.assertTrue(items[2].IsSeparator())
+        return
+
+    def test_phases_menu_has_legacy_new_phase_only(self):
+        "check Phases menu keeps molecular creation out of phase actions"
         items = self.frame.phasesMenu.GetMenuItems()
         self.assertEqual("New Phase", items[0].GetItemLabelText())
-        self.assertEqual("New Molecular Phase", items[1].GetItemLabelText())
-        self.assertTrue(items[2].IsSeparator())
+        self.assertTrue(items[1].IsSeparator())
+        labels = [item.GetItemLabelText() for item in items if not item.IsSeparator()]
+        self.assertNotIn("New Molecular Phase", labels)
         return
 
     def test_disableSharedMenuItems_allows_popup_without_molecular_phase(self):
@@ -89,6 +98,17 @@ class TestMainFrame(GUITestCase):
 
         self.assertIsNone(menu.FindItemById(self.frame.newMolecularPhaseId))
         menu.Destroy()
+        return
+
+    def test_add_molecular_fit_uses_label_mode_and_icon(self):
+        "check molecular fits are visibly distinct in the tree"
+        tree = self.frame.treeCtrlMain
+        newfit = tree.AddFit("Molecular Fit 1", molecular=True)
+        fitting = tree.GetControlData(newfit)
+
+        self.assertEqual("Molecular Fit 1", tree.GetItemText(newfit))
+        self.assertTrue(fitting.hasMolecularMode())
+        self.assertEqual(tree.molecularfitbmid, tree.GetItemImage(newfit))
         return
 
     def test_updateFittingOutput(self):

@@ -175,6 +175,12 @@ class PDFGuiControl:
         self.add(fitting, position)
         return fitting
 
+    def newMolecularFitting(self, name, position=None):
+        """Insert a new molecular PDF fitting."""
+        fitting = self.newFitting(name, position)
+        fitting.setMolecularMode(True)
+        return fitting
+
     def newCalculation(self, targetID, name, position=None):
         """Insert a new instance of Calculation to a Fitting.
 

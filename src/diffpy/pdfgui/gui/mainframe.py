@@ -236,6 +236,7 @@ class MainFrame(wx.Frame):
         # Functions that modify the tree.
         # These are used in the fitting right-click menu and the main menu.
         self.newFitId = wx.NewIdRef()  # New Fit
+        self.newMolecularFitId = wx.NewIdRef()  # New Molecular Fit
         self.newCalcId = wx.NewIdRef()  # New Calculation
         self.newPhaseId = wx.NewIdRef()  # New Phase
         self.newMolecularPhaseId = wx.NewIdRef()  # New Molecular Phase
@@ -505,6 +506,10 @@ class MainFrame(wx.Frame):
         self.fitsMenu = wx.Menu()
         self.newFitItem = wx.MenuItem(self.fitsMenu, self.newFitId, "&New Fit\tCtrl+t", "", wx.ITEM_NORMAL)
         self.fitsMenu.Append(self.newFitItem)
+        self.newMolecularFitItem = wx.MenuItem(
+            self.fitsMenu, self.newMolecularFitId, "New Molecular Fit", "", wx.ITEM_NORMAL
+        )
+        self.fitsMenu.Append(self.newMolecularFitItem)
         self.fitsMenu.AppendSeparator()
         self.runFitItem = wx.MenuItem(self.fitsMenu, self.runFitId, "&Run Selected Fits", "", wx.ITEM_NORMAL)
         self.fitsMenu.Append(self.runFitItem)
@@ -530,14 +535,6 @@ class MainFrame(wx.Frame):
         self.phasesMenu = wx.Menu()
         self.newPhaseItem = wx.MenuItem(self.phasesMenu, self.newPhaseId, "&New Phase\tCtrl+p", "", wx.ITEM_NORMAL)
         self.phasesMenu.Append(self.newPhaseItem)
-        self.newMolecularPhaseItem = wx.MenuItem(
-            self.phasesMenu,
-            self.newMolecularPhaseId,
-            "New Molecular Phase",
-            "",
-            wx.ITEM_NORMAL,
-        )
-        self.phasesMenu.Append(self.newMolecularPhaseItem)
         self.phasesMenu.AppendSeparator()
         self.printBLItem = wx.MenuItem(
             self.phasesMenu,
@@ -812,6 +809,7 @@ class MainFrame(wx.Frame):
 
         # Fits Menu
         self.Bind(wx.EVT_MENU, self.onNewFit, id=self.newFitId)
+        self.Bind(wx.EVT_MENU, self.onNewMolecularFit, id=self.newMolecularFitId)
         self.Bind(wx.EVT_MENU, self.onRun, id=self.runFitId)
         self.Bind(wx.EVT_MENU, self.onStop, id=self.stopFitId)
         self.Bind(wx.EVT_MENU, self.onExportRes, id=self.exportResId)
@@ -822,7 +820,6 @@ class MainFrame(wx.Frame):
 
         # Phases Menu
         self.Bind(wx.EVT_MENU, self.onInsPhase, id=self.newPhaseId)
-        self.Bind(wx.EVT_MENU, self.onInsMolecularPhase, id=self.newMolecularPhaseId)
         self.Bind(wx.EVT_MENU, self.onPrintBL, id=self.printBLId)
         self.Bind(wx.EVT_MENU, self.onPrintBA, id=self.printBAId)
         self.Bind(wx.EVT_MENU, self.onExportNewStruct, id=self.exportNewStruId)
@@ -855,11 +852,11 @@ class MainFrame(wx.Frame):
     def __fittingRightMenuBindings(self):
         """Bindings for the fitting-mode right-click menu."""
         self.Bind(wx.EVT_MENU, self.onNewFit, id=self.newFitId)
+        self.Bind(wx.EVT_MENU, self.onNewMolecularFit, id=self.newMolecularFitId)
         self.Bind(wx.EVT_MENU, self.onCopy, id=self.copyId)
         self.Bind(wx.EVT_MENU, self.onPaste, id=self.pasteId)
         self.Bind(wx.EVT_MENU, self.onPasteLink, id=self.pasteLinkId)
         self.Bind(wx.EVT_MENU, self.onInsPhase, id=self.newPhaseId)
-        self.Bind(wx.EVT_MENU, self.onInsMolecularPhase, id=self.newMolecularPhaseId)
         self.Bind(wx.EVT_MENU, self.onInsData, id=self.newDataId)
         self.Bind(wx.EVT_MENU, self.onInsCalc, id=self.newCalcId)
         self.Bind(wx.EVT_MENU, self.onDelete, id=self.deleteId)
@@ -1362,6 +1359,7 @@ class MainFrame(wx.Frame):
             # The menu Ids are defined in __defineLocalIds.
             menu = wx.Menu()
             menu.Append(self.newFitId, "New Fit")
+            menu.Append(self.newMolecularFitId, "New Molecular Fit")
             menu.AppendSeparator()
             menu.Append(self.copyId, "Copy")
             menu.Append(self.pasteId, "Paste")
@@ -1562,6 +1560,7 @@ class MainFrame(wx.Frame):
         # perpetually disabled. All things are enabled by default. It is up to
         # the logic below to disable them.
         menu.Enable(self.newFitId, True)
+        self._enableMenuItemIfPresent(menu, self.newMolecularFitId, True)
         menu.Enable(self.newPhaseId, True)
         self._enableMenuItemIfPresent(menu, self.newMolecularPhaseId, True)
         menu.Enable(self.newDataId, True)
@@ -1709,9 +1708,10 @@ class MainFrame(wx.Frame):
             menu.Enable(self.runFitId, False)
             menu.Enable(self.runCalcId, False)
             menu.Enable(self.newFitId, False)
+            self._enableMenuItemIfPresent(menu, self.newMolecularFitId, False)
             menu.Enable(self.newCalcId, False)
             menu.Enable(self.newPhaseId, False)
-            menu.Enable(self.newMolecularPhaseId, False)
+            self._enableMenuItemIfPresent(menu, self.newMolecularPhaseId, False)
             menu.Enable(self.newDataId, False)
 
         # FIT
@@ -1825,6 +1825,16 @@ class MainFrame(wx.Frame):
         """
         newfit = self.treeCtrlMain.AddFit()
         # Select the fit item so that the name can be edited
+        self.treeCtrlMain.Expand(newfit)
+        self.treeCtrlMain.EditLabel(newfit)
+        self.treeCtrlMain.SelectItem(newfit)
+        self.treeCtrlMain.EnsureVisible(newfit)
+        self.needsSave()
+        return
+
+    def onNewMolecularFit(self, event):
+        """Start a new molecular PDF fit tree."""
+        newfit = self.treeCtrlMain.AddFit("Molecular Fit 1", molecular=True)
         self.treeCtrlMain.Expand(newfit)
         self.treeCtrlMain.EditLabel(newfit)
         self.treeCtrlMain.SelectItem(newfit)

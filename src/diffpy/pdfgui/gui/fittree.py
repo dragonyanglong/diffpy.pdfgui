@@ -80,10 +80,12 @@ class FitTree(wx.TreeCtrl):
         datasetbmp = wx.Bitmap(iconpath("datasetitem.png"))
         phasebmp = wx.Bitmap(iconpath("phaseitem.png"))
         fitbmp = wx.Bitmap(iconpath("fititem.png"))
+        molecularfitbmp = wx.Bitmap(iconpath("C60-16x16.png"))
         calcbmp = wx.Bitmap(iconpath("calculationitem.png"))
         isz = (16, 16)
         il = wx.ImageList(isz[0], isz[1])
         self.fitbmid = il.Add(fitbmp)
+        self.molecularfitbmid = il.Add(molecularfitbmp)
         self.dtsbmid = il.Add(datasetbmp)
         self.phabmid = il.Add(phasebmp)
         self.clcbmid = il.Add(calcbmp)
@@ -328,7 +330,7 @@ class FitTree(wx.TreeCtrl):
             raise FitTreeError(message)
         return
 
-    def AddFit(self, fitname="Fit 1", cdata=None, paste=False):
+    def AddFit(self, fitname="Fit 1", cdata=None, paste=False, molecular=False):
         """Append a new fit tree to the end of the current fits.
 
         fitname     --  The name of the fit. This is incremented if it already
@@ -347,16 +349,22 @@ class FitTree(wx.TreeCtrl):
 
         newfit = self.AppendItem(self.root, fitname)
         self.SetNodeType(newfit, "fit")
-        self.SetItemImage(newfit, self.fitbmid, wx.TreeItemIcon_Normal)
+        image = self.molecularfitbmid if molecular else self.fitbmid
+        self.SetItemImage(newfit, image, wx.TreeItemIcon_Normal)
         pos = self.GetPositionInSubtree(newfit)
 
         try:
             # Set the node data for the new node
             if cdata is None:
-                cdata = self.control.newFitting(fitname, pos)
+                if molecular:
+                    cdata = self.control.newMolecularFitting(fitname, pos)
+                else:
+                    cdata = self.control.newFitting(fitname, pos)
             elif paste:
                 cdata = self.control.paste(cdata, None, fitname, pos)
             self.SetControlData(newfit, cdata)
+            if getattr(cdata, "hasMolecularMode", lambda: False)():
+                self.SetItemImage(newfit, self.molecularfitbmid, wx.TreeItemIcon_Normal)
             return newfit
         except Exception:
             self.Delete(newfit)

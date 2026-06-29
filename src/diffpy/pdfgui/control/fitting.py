@@ -119,6 +119,7 @@ class Fitting(Organizer):
         name -- name of this fitting
         """
         Organizer.__init__(self, name)
+        self.molecular_mode = False
 
         # Thread, status, and control variables
         self.thread = None
@@ -196,12 +197,22 @@ class Fitting(Organizer):
         import copy
 
         Organizer.copy(self, other)
+        other.molecular_mode = self.hasMolecularMode()
         other.parameters = copy.deepcopy(self.parameters)
         other.snapshots = copy.deepcopy(self.snapshots)
         other.res = copy.deepcopy(self.res)
         other.dataNameDict = copy.deepcopy(self.dataNameDict)
         other.itemIndex = self.itemIndex
         return other
+
+    def setMolecularMode(self, enabled):
+        """Enable or disable molecular PDF behavior for this fit."""
+        self.molecular_mode = bool(enabled)
+        return
+
+    def hasMolecularMode(self):
+        """Return True when this fit uses molecular PDF controls."""
+        return bool(getattr(self, "molecular_mode", False))
 
     def load(self, z, subpath):
         """Load data from a zipped project file.
@@ -225,6 +236,8 @@ class Fitting(Organizer):
             )
         if "result" in rootDict:
             self.rw, self.res = pickle.loads(z.read(subpath + "result"), encoding="latin1")
+        if "molecular_mode" in rootDict:
+            self.molecular_mode = z.read(subpath + "molecular_mode").decode("ascii").strip() == "1"
 
         return Organizer.load(self, z, subpath)
 
@@ -243,6 +256,8 @@ class Fitting(Organizer):
         if self.snapshots:
             spkl = safeCPickleDumps((self.itemIndex, self.dataNameDict, self.snapshots))
             z.writestr(subpath + "steps", spkl)
+        if self.hasMolecularMode():
+            z.writestr(subpath + "molecular_mode", "1")
         Organizer.save(self, z, subpath)
         return
 
