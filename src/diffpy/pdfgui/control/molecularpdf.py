@@ -72,10 +72,8 @@ def moleculeStructure(struc, uiso):
     """Return selected molecule atoms as an unwrapped isolated structure."""
     rv = structureWithIsotropicU(struc, uiso)
     indices = struc.getMoleculeAtomIndices()
-    selected_atoms = [copy.deepcopy(atom) for idx, atom in enumerate(rv) if idx in set(indices)]
-    _unwrapSelectedAtoms(selected_atoms)
-    rv[:] = selected_atoms
-    return rv, indices
+    rv, molecule_indices = extractMoleculeFromSelection(rv, indices)
+    return rv, molecule_indices
 
 
 def findMoleculeComponents(struc, tolerance=DEFAULT_BOND_TOLERANCE):
@@ -108,6 +106,24 @@ def extractMolecule(struc, seed_index=0, tolerance=DEFAULT_BOND_TOLERANCE):
         raise ValueError("seed_index %i is outside the structure" % seed_index)
     graph = _molecularBondGraph(struc, tolerance)
     component = sorted(_connectedComponent(graph, seed_index))
+    molecule = struc.copy()
+    molecule[:] = _unwrappedComponentAtoms(struc, component, graph, seed_index)
+    return molecule, component
+
+
+def extractMoleculeFromSelection(struc, indices, tolerance=DEFAULT_BOND_TOLERANCE):
+    """Extract one bonded molecule from selected atom indices.
+
+    If ``indices`` contains multiple disconnected molecules, the component
+    that contains the first selected atom is returned.
+    """
+    indices = sorted(set(indices))
+    if not indices:
+        raise ValueError("molecule atom selection must include at least one atom")
+    graph = _molecularBondGraph(struc, tolerance)
+    selected = set(indices)
+    seed_index = indices[0]
+    component = sorted(_connectedComponentInSelection(graph, seed_index, selected))
     molecule = struc.copy()
     molecule[:] = _unwrappedComponentAtoms(struc, component, graph, seed_index)
     return molecule, component
@@ -152,6 +168,19 @@ def _connectedComponent(graph, seed_index):
             continue
         component.add(idx)
         stack.extend(sorted(graph[idx] - component, reverse=True))
+    return component
+
+
+def _connectedComponentInSelection(graph, seed_index, selected):
+    """Return selected atom indices connected to ``seed_index``."""
+    component = set()
+    stack = [seed_index]
+    while stack:
+        idx = stack.pop()
+        if idx in component:
+            continue
+        component.add(idx)
+        stack.extend(sorted((graph[idx] & selected) - component, reverse=True))
     return component
 
 

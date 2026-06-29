@@ -19,7 +19,7 @@ import pytest
 from testutils import datafile
 
 from diffpy.pdfgui.control.constraint import Constraint
-from diffpy.pdfgui.control.molecularpdf import extractMolecule, findMoleculeComponents
+from diffpy.pdfgui.control.molecularpdf import extractMolecule, findMoleculeComponents, moleculeStructure
 from diffpy.pdfgui.control.pdfguicontrol import PDFGuiControl
 
 
@@ -36,7 +36,7 @@ MOLECULAR_CASES = [
         "name": "Naphthalene",
         "cif": "molecular/Naphthalene.cif",
         "gr": "molecular/Naphthalene_molecular.gr",
-        "molecule_atoms": "1:10,21:28",
+        "molecule_atoms": "1:2,5:6,9:10,13:14,17:18,21:22,25:26,29:30,33:34",
         "uintra": 0.0018,
         "uinter": 0.022,
     },
@@ -82,6 +82,49 @@ def test_extract_molecule_detects_one_benzene_from_c6h6_crystal():
     assert Counter(atom.element for atom in molecule) == {"C": 6, "H": 6}
     assert _bond_count(molecule, "C", "C", 1.20, 1.55) == 6
     assert _bond_count(molecule, "C", "H", 0.90, 1.20) == 6
+
+
+def test_molecule_structure_uses_single_component_when_selection_has_whole_crystal():
+    """Check molecular Gm/Gmprime use one molecule, not all selected molecules."""
+    control = PDFGuiControl()
+    fit = control.newFitting("C6H6 molecule selection")
+    structure = control.loadStructure(fit, datafile("molecular/C6H6.cif"))
+    structure.setMolecularMode(True)
+    structure.setMoleculeAtoms("all")
+
+    molecule, indices = moleculeStructure(structure, uiso=0.001)
+
+    assert len(structure) == 48
+    assert len(molecule) == 12
+    assert len(indices) == 12
+    assert Counter(atom.element for atom in molecule) == {"C": 6, "H": 6}
+
+
+def test_large_uinter_broadens_high_r_molecular_pdf_when_all_atoms_are_selected():
+    """Check Uinter controls high-r intermolecular broadening for all selection."""
+    narrow_inter = _calculate_c6h6_high_r_inter_amplitude(0.018)
+    broad_inter = _calculate_c6h6_high_r_inter_amplitude(1.0)
+
+    assert broad_inter < 0.1 * narrow_inter
+
+
+def _calculate_c6h6_high_r_inter_amplitude(uinter):
+    """Return high-r maximum absolute Ginter amplitude for C6H6."""
+    control = PDFGuiControl()
+    fit = control.newFitting("C6H6 high-r broadening")
+    structure = control.loadStructure(fit, datafile("molecular/C6H6.cif"))
+    structure.setMolecularMode(True)
+    structure.setMoleculeAtoms("all")
+    structure.setvar("uintra", 0.0015)
+    structure.setvar("uinter", uinter)
+    calc = control.newCalculation(fit, "C6H6 high-r broadening")
+    _configure_pdf_settings(calc)
+    calc.setRGrid(0.5, 0.05, 12.0)
+
+    calc.calculate()
+
+    component = calc.molecular_components[structure.name]
+    return max(abs(g) for r, g in zip(component["r"], component["Ginter"]) if r >= 6.0)
 
 
 def _bond_count(struc, element1, element2, dmin, dmax):
