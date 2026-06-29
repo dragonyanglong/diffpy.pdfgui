@@ -238,6 +238,7 @@ class MainFrame(wx.Frame):
         self.newFitId = wx.NewIdRef()  # New Fit
         self.newCalcId = wx.NewIdRef()  # New Calculation
         self.newPhaseId = wx.NewIdRef()  # New Phase
+        self.newMolecularPhaseId = wx.NewIdRef()  # New Molecular Phase
         self.newDataId = wx.NewIdRef()  # New Data Set
         self.deleteId = wx.ID_DELETE  # Delete tree item
         self.copyId = wx.ID_COPY  # Copy a tree item
@@ -529,6 +530,14 @@ class MainFrame(wx.Frame):
         self.phasesMenu = wx.Menu()
         self.newPhaseItem = wx.MenuItem(self.phasesMenu, self.newPhaseId, "&New Phase\tCtrl+p", "", wx.ITEM_NORMAL)
         self.phasesMenu.Append(self.newPhaseItem)
+        self.newMolecularPhaseItem = wx.MenuItem(
+            self.phasesMenu,
+            self.newMolecularPhaseId,
+            "New Molecular Phase",
+            "",
+            wx.ITEM_NORMAL,
+        )
+        self.phasesMenu.Append(self.newMolecularPhaseItem)
         self.phasesMenu.AppendSeparator()
         self.printBLItem = wx.MenuItem(
             self.phasesMenu,
@@ -813,6 +822,7 @@ class MainFrame(wx.Frame):
 
         # Phases Menu
         self.Bind(wx.EVT_MENU, self.onInsPhase, id=self.newPhaseId)
+        self.Bind(wx.EVT_MENU, self.onInsMolecularPhase, id=self.newMolecularPhaseId)
         self.Bind(wx.EVT_MENU, self.onPrintBL, id=self.printBLId)
         self.Bind(wx.EVT_MENU, self.onPrintBA, id=self.printBAId)
         self.Bind(wx.EVT_MENU, self.onExportNewStruct, id=self.exportNewStruId)
@@ -849,6 +859,7 @@ class MainFrame(wx.Frame):
         self.Bind(wx.EVT_MENU, self.onPaste, id=self.pasteId)
         self.Bind(wx.EVT_MENU, self.onPasteLink, id=self.pasteLinkId)
         self.Bind(wx.EVT_MENU, self.onInsPhase, id=self.newPhaseId)
+        self.Bind(wx.EVT_MENU, self.onInsMolecularPhase, id=self.newMolecularPhaseId)
         self.Bind(wx.EVT_MENU, self.onInsData, id=self.newDataId)
         self.Bind(wx.EVT_MENU, self.onInsCalc, id=self.newCalcId)
         self.Bind(wx.EVT_MENU, self.onDelete, id=self.deleteId)
@@ -1552,6 +1563,7 @@ class MainFrame(wx.Frame):
         # the logic below to disable them.
         menu.Enable(self.newFitId, True)
         menu.Enable(self.newPhaseId, True)
+        menu.Enable(self.newMolecularPhaseId, True)
         menu.Enable(self.newDataId, True)
         menu.Enable(self.newCalcId, True)
         menu.Enable(self.deleteId, True)
@@ -1619,6 +1631,7 @@ class MainFrame(wx.Frame):
             menu.Enable(self.pasteLinkId, False)
             menu.Enable(self.newDataId, False)
             menu.Enable(self.newPhaseId, False)
+            menu.Enable(self.newMolecularPhaseId, False)
             menu.Enable(self.newCalcId, False)
         # Disallow paste of fit if no items selected
         elif not selections:
@@ -1626,6 +1639,7 @@ class MainFrame(wx.Frame):
             menu.Enable(self.deleteId, False)
             menu.Enable(self.newDataId, False)
             menu.Enable(self.newPhaseId, False)
+            menu.Enable(self.newMolecularPhaseId, False)
             menu.Enable(self.newCalcId, False)
             if clipbranchtype != "fit":
                 menu.Enable(self.pasteId, False)
@@ -1691,6 +1705,7 @@ class MainFrame(wx.Frame):
             menu.Enable(self.newFitId, False)
             menu.Enable(self.newCalcId, False)
             menu.Enable(self.newPhaseId, False)
+            menu.Enable(self.newMolecularPhaseId, False)
             menu.Enable(self.newDataId, False)
 
         # FIT
@@ -1895,6 +1910,17 @@ class MainFrame(wx.Frame):
         """
         selections = self.treeCtrlMain.GetSelections()
         if len(selections) == 1:
+            self.dynamicPanels["addphase"].molecular_mode = False
+            self.setMode("addingphase")
+            self.switchRightPanel("addphase")
+            self.needsSave()
+        return
+
+    def onInsMolecularPhase(self, event):
+        """Insert a new molecular phase item."""
+        selections = self.treeCtrlMain.GetSelections()
+        if len(selections) == 1:
+            self.dynamicPanels["addphase"].molecular_mode = True
             self.setMode("addingphase")
             self.switchRightPanel("addphase")
             self.needsSave()

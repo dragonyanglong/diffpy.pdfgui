@@ -26,6 +26,7 @@ import wx
 from diffpy.pdfgui.gui.pdfpanel import PDFPanel
 from diffpy.pdfgui.gui.phaseconfigurepanel import PhaseConfigurePanel
 from diffpy.pdfgui.gui.phaseconstraintspanel import PhaseConstraintsPanel
+from diffpy.pdfgui.gui.phasemolecularpanel import PhaseMolecularPanel
 from diffpy.pdfgui.gui.phaseresultspanel import PhaseResultsPanel
 
 
@@ -37,6 +38,7 @@ class PhaseNotebookPanel(wx.Panel, PDFPanel):
         self.notebook_phase = wx.Notebook(self, -1, style=0)
         self.notebook_phase_pane_Configure = PhaseConfigurePanel(self.notebook_phase, -1)
         self.notebook_phase_pane_Constraints = PhaseConstraintsPanel(self.notebook_phase, -1)
+        self.notebook_phase_pane_Molecular = PhaseMolecularPanel(self.notebook_phase, -1)
         self.notebook_phase_pane_Results = PhaseResultsPanel(self.notebook_phase, -1)
 
         self.__set_properties()
@@ -58,6 +60,7 @@ class PhaseNotebookPanel(wx.Panel, PDFPanel):
         sizer_1 = wx.BoxSizer(wx.HORIZONTAL)
         self.notebook_phase.AddPage(self.notebook_phase_pane_Configure, "Configure")
         self.notebook_phase.AddPage(self.notebook_phase_pane_Constraints, "Constraints")
+        self.notebook_phase.AddPage(self.notebook_phase_pane_Molecular, "Molecular")
         self.notebook_phase.AddPage(self.notebook_phase_pane_Results, "Results")
         sizer_1.Add(self.notebook_phase, 1, wx.EXPAND, 0)
         self.SetAutoLayout(True)
@@ -103,6 +106,7 @@ class PhaseNotebookPanel(wx.Panel, PDFPanel):
         """Keep the notebook enabled, just not the panels."""
         self.notebook_phase_pane_Configure.Enable(enable)
         self.notebook_phase_pane_Constraints.Enable(enable)
+        self.notebook_phase_pane_Molecular.Enable(enable)
         self.notebook_phase_pane_Results.Enable(enable)
         return
 

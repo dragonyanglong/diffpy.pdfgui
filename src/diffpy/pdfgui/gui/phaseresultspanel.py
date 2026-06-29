@@ -99,7 +99,7 @@ class PhaseResultsPanel(wx.Panel, PDFPanel):
         sizerAdditionalParameters = wx.StaticBoxSizer(wx.StaticBox(self, wx.ID_ANY, ""), wx.HORIZONTAL)
         sizerMain.Add(sizerAdditionalParameters, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 5)
 
-        grid_sizer_4 = wx.FlexGridSizer(0, 6, 0, 0)
+        grid_sizer_4 = wx.FlexGridSizer(3, 6, 0, 0)
         sizerAdditionalParameters.Add(grid_sizer_4, 1, wx.EXPAND, 0)
 
         self.labelScaleFactor = wx.StaticText(self, wx.ID_ANY, "Scale Factor")
@@ -162,18 +162,6 @@ class PhaseResultsPanel(wx.Panel, PDFPanel):
         self.textCtrlStepcut = wx.TextCtrl(self, wx.ID_ANY, "", style=wx.TE_READONLY)
         grid_sizer_4.Add(self.textCtrlStepcut, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 0)
 
-        self.labelUintra = wx.StaticText(self, wx.ID_ANY, "Uintra")
-        grid_sizer_4.Add(self.labelUintra, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.ALL, 5)
-
-        self.textCtrlUintra = wx.TextCtrl(self, wx.ID_ANY, "", style=wx.TE_READONLY)
-        grid_sizer_4.Add(self.textCtrlUintra, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 0)
-
-        self.labelUinter = wx.StaticText(self, wx.ID_ANY, "Uinter")
-        grid_sizer_4.Add(self.labelUinter, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.ALL, 5)
-
-        self.textCtrlUinter = wx.TextCtrl(self, wx.ID_ANY, "", style=wx.TE_READONLY)
-        grid_sizer_4.Add(self.textCtrlUinter, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 0)
-
         sizerAtoms = wx.StaticBoxSizer(wx.StaticBox(self, wx.ID_ANY, ""), wx.VERTICAL)
         sizerMain.Add(sizerAtoms, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 5)
 
@@ -235,8 +223,6 @@ class PhaseResultsPanel(wx.Panel, PDFPanel):
             "textCtrlSratio",
             "textCtrlRcut",
             "textCtrlStepcut",
-            "textCtrlUintra",
-            "textCtrlUinter",
         ]
         self._setNumericTextCtrlSizes()
         # Define tooltips.

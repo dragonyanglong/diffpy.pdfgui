@@ -133,10 +133,6 @@ phasepanel = _expand_tooltip_aliases(
         "textCtrlStepcut": "Cutoff for profile step-function",  # TextCtrl
         "labelSpdiameter": "{textCtrlSpdiameter}",  # StaticText "Spdiameter"
         "textCtrlSpdiameter": "Spherical nanoparticle amplitude correction",
-        "labelUintra": "{textCtrlUintra}",
-        "textCtrlUintra": "Isotropic ADP for intramolecular distances",
-        "labelUinter": "{textCtrlUinter}",
-        "textCtrlUinter": "Isotropic ADP for intermolecular distances",
         #    'labelIncludedPairs' : '', # StaticText "Included Pairs"
         "textCtrlIncludedPairs": """[!]{element|indexOrRange|all}-[!]{element|indexOrRange|all}
 Examples:

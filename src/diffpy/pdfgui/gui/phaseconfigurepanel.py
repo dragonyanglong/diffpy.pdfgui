@@ -114,7 +114,7 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         sizerAdditionalParameters = wx.StaticBoxSizer(wx.StaticBox(self, wx.ID_ANY, ""), wx.HORIZONTAL)
         sizerMain.Add(sizerAdditionalParameters, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 5)
 
-        grid_sizer_4 = wx.FlexGridSizer(0, 6, 0, 0)
+        grid_sizer_4 = wx.FlexGridSizer(3, 6, 0, 0)
         sizerAdditionalParameters.Add(grid_sizer_4, 1, wx.EXPAND, 0)
 
         self.labelScaleFactor = wx.StaticText(self, wx.ID_ANY, "Scale Factor")
@@ -176,30 +176,6 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
 
         self.textCtrlStepcut = wx.TextCtrl(self, wx.ID_ANY, "", style=wx.TE_PROCESS_ENTER)
         grid_sizer_4.Add(self.textCtrlStepcut, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 0)
-
-        self.labelMolecularMode = wx.StaticText(self, wx.ID_ANY, "Molecular PDF")
-        grid_sizer_4.Add(self.labelMolecularMode, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.ALL, 5)
-
-        self.checkBoxMolecularMode = wx.CheckBox(self, wx.ID_ANY, "")
-        grid_sizer_4.Add(self.checkBoxMolecularMode, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 0)
-
-        self.labelUintra = wx.StaticText(self, wx.ID_ANY, "Uintra")
-        grid_sizer_4.Add(self.labelUintra, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.ALL, 5)
-
-        self.textCtrlUintra = wx.TextCtrl(self, wx.ID_ANY, "", style=wx.TE_PROCESS_ENTER)
-        grid_sizer_4.Add(self.textCtrlUintra, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 0)
-
-        self.labelUinter = wx.StaticText(self, wx.ID_ANY, "Uinter")
-        grid_sizer_4.Add(self.labelUinter, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.ALL, 5)
-
-        self.textCtrlUinter = wx.TextCtrl(self, wx.ID_ANY, "", style=wx.TE_PROCESS_ENTER)
-        grid_sizer_4.Add(self.textCtrlUinter, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 0)
-
-        self.labelMoleculeAtoms = wx.StaticText(self, wx.ID_ANY, "Molecule atoms")
-        grid_sizer_4.Add(self.labelMoleculeAtoms, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.ALL, 5)
-
-        self.textCtrlMoleculeAtoms = wx.TextCtrl(self, wx.ID_ANY, "all", style=wx.TE_PROCESS_ENTER)
-        grid_sizer_4.Add(self.textCtrlMoleculeAtoms, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 0)
 
         sizerAtoms = wx.StaticBoxSizer(wx.StaticBox(self, wx.ID_ANY, ""), wx.VERTICAL)
         sizerMain.Add(sizerAtoms, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 5)
@@ -286,8 +262,6 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
             "textCtrlRcut": "rcut",
             "textCtrlStepcut": "stepcut",
             "textCtrlSpdiameter": "spdiameter",
-            "textCtrlUintra": "uintra",
-            "textCtrlUinter": "uinter",
         }
         self.lLatticeTextCtrls = (
             "textCtrlA",
@@ -309,27 +283,9 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         self.textCtrlIncludedPairs.Bind(wx.EVT_SET_FOCUS, self.onSetFocus)
         self.textCtrlIncludedPairs.Bind(wx.EVT_KILL_FOCUS, self.onSelectedPairs)
         self.textCtrlIncludedPairs.Bind(wx.EVT_KEY_DOWN, self.onTextCtrlKey)
-        self.textCtrlMoleculeAtoms.Bind(wx.EVT_SET_FOCUS, self.onSetFocus)
-        self.textCtrlMoleculeAtoms.Bind(wx.EVT_KILL_FOCUS, self.onMoleculeAtoms)
-        self.textCtrlMoleculeAtoms.Bind(wx.EVT_KEY_DOWN, self.onTextCtrlKey)
-        self.checkBoxMolecularMode.Bind(wx.EVT_CHECKBOX, self.onMolecularMode)
 
         # define tooltips
         self.setToolTips(tooltips.phasepanel)
-        molecular_tip = "Use molecular PDF intra/inter broadening for this phase"
-        self.labelMolecularMode.SetToolTip(molecular_tip)
-        self.checkBoxMolecularMode.SetToolTip(molecular_tip)
-        molecule_atoms_tip = "\n".join(
-            [
-                "Atoms that define one molecule.",
-                "Examples:",
-                "all",
-                "1:18",
-                "1:12, 15, 18",
-            ]
-        )
-        self.labelMoleculeAtoms.SetToolTip(molecule_atoms_tip)
-        self.textCtrlMoleculeAtoms.SetToolTip(molecule_atoms_tip)
         # make sure tooltips exist for all lConstraintsMap controls as
         # this is later assumed in restrictConstrainedParameters code
         for tname in self.lConstraintsMap:
@@ -359,8 +315,6 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
     def refresh(self):
         """Refreshes widgets on the panel."""
         phasepanelutils.refreshTextCtrls(self)
-        self.checkBoxMolecularMode.SetValue(self.structure.hasMolecularMode())
-        self.textCtrlMoleculeAtoms.SetValue(self.structure.getMoleculeAtoms())
         pairs = self.structure.getSelectedPairs()
         self.textCtrlIncludedPairs.SetValue(pairs)
         phasepanelutils.refreshGrid(self)
@@ -464,10 +418,6 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
                 self.structure.pdffit["stepcut"] = value
             elif id == self.textCtrlSpdiameter.GetId():
                 self.structure.pdffit["spdiameter"] = value
-            elif id == self.textCtrlUintra.GetId():
-                self.structure.pdffit["uintra"] = value
-            elif id == self.textCtrlUinter.GetId():
-                self.structure.pdffit["uinter"] = value
 
             return value
 
@@ -558,25 +508,6 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         self.structure.setSelectedPairs(value)
         value = self.structure.getSelectedPairs()
         self.textCtrlIncludedPairs.SetValue(value)
-        event.Skip()
-        return
-
-    def onMolecularMode(self, event):
-        """Enable or disable molecular PDF mode."""
-        if self.mainFrame and self.structure is not None:
-            self.structure.setMolecularMode(self.checkBoxMolecularMode.GetValue())
-            self.mainFrame.needsSave()
-        event.Skip()
-        return
-
-    def onMoleculeAtoms(self, event):
-        """Validate and store molecule atom selection."""
-        if not self.mainFrame:
-            return
-        value = self.textCtrlMoleculeAtoms.GetValue()
-        self.structure.setMoleculeAtoms(value)
-        self.textCtrlMoleculeAtoms.SetValue(self.structure.getMoleculeAtoms())
-        self.mainFrame.needsSave()
         event.Skip()
         return
 

@@ -21,6 +21,7 @@ from testutils import GUITestCase, clickcell, datafile, overrideclipboard, toolt
 
 from diffpy.pdfgui.gui.mainframe import MainFrame
 from diffpy.pdfgui.gui.phaseconfigurepanel import PhaseConfigurePanel
+from diffpy.pdfgui.gui.phasemolecularpanel import PhaseMolecularPanel
 
 # ----------------------------------------------------------------------------
 
@@ -74,6 +75,11 @@ class TestPhaseConfigurePanel(GUITestCase):
         self.assertEqual({panel.NUMERIC_TEXTCTRL_SIZE[0]}, widths)
 
         panel = nb.GetPage(2)
+        self.assertIsInstance(panel, PhaseMolecularPanel)
+        widths = {getattr(panel, name).GetMinSize().width for name in panel._numericTextCtrls}
+        self.assertEqual({panel.NUMERIC_TEXTCTRL_SIZE[0]}, widths)
+
+        panel = nb.GetPage(3)
         widths = {getattr(panel, name).GetMinSize().width for name in panel._numericTextCtrls}
         self.assertEqual({panel.NUMERIC_TEXTCTRL_SIZE[0]}, widths)
         return
@@ -108,23 +114,52 @@ class TestPhaseConfigurePanel(GUITestCase):
         self.assertEqual("3.0385", panel.gridAtoms.GetCellValue(0, 3))
         return
 
-    def test_molecular_controls_update_phase(self):
-        "check molecular PDF controls update phase settings"
+    def test_configure_panel_keeps_molecular_controls_separate(self):
+        "check molecular PDF controls are not on the regular configure panel"
         panel = self.panel
+        self.assertFalse(hasattr(panel, "checkBoxMolecularMode"))
+        self.assertFalse(hasattr(panel, "textCtrlUintra"))
+        self.assertFalse(hasattr(panel, "textCtrlUinter"))
+        self.assertFalse(hasattr(panel, "textCtrlMoleculeAtoms"))
+        return
+
+    def test_molecular_panel_updates_phase(self):
+        "check molecular PDF panel updates phase settings and constraints"
+        panel = self.frame.rightPanel.notebook_phase.GetPage(2)
+        assert isinstance(panel, PhaseMolecularPanel)
+        panel.structure = self.panel.structure
+        panel.constraints = self.panel.constraints
+        panel.mainFrame = self.frame
+        panel.refresh()
+
         structure = panel.structure
         self.assertFalse(structure.hasMolecularMode())
-
         panel.checkBoxMolecularMode.SetValue(True)
         panel.onMolecularMode(wx.PyCommandEvent(wx.EVT_CHECKBOX.typeId, panel.checkBoxMolecularMode.GetId()))
-        panel.applyTextCtrlChange(panel.textCtrlUintra.GetId(), "0.002")
-        panel.applyTextCtrlChange(panel.textCtrlUinter.GetId(), "0.02")
+        panel.textCtrlUintra.SetValue("0.002")
+        panel._focusedText = "0.001"
+        event = wx.FocusEvent(wx.EVT_KILL_FOCUS.typeId, panel.textCtrlUintra.GetId())
+        event.SetEventObject(panel.textCtrlUintra)
+        panel.onKillFocus(event)
+        panel.textCtrlUinter.SetValue("0.02")
+        panel._focusedText = "0.01"
+        event = wx.FocusEvent(wx.EVT_KILL_FOCUS.typeId, panel.textCtrlUinter.GetId())
+        event.SetEventObject(panel.textCtrlUinter)
+        panel.onKillFocus(event)
         panel.textCtrlMoleculeAtoms.SetValue("1:2")
+        panel._focusedText = "all"
         panel.onMoleculeAtoms(wx.FocusEvent(wx.EVT_KILL_FOCUS.typeId, panel.textCtrlMoleculeAtoms.GetId()))
+        panel.textCtrlUintraConstraint.SetValue("@1")
+        panel._focusedText = ""
+        event = wx.FocusEvent(wx.EVT_KILL_FOCUS.typeId, panel.textCtrlUintraConstraint.GetId())
+        event.SetEventObject(panel.textCtrlUintraConstraint)
+        panel.onConstraint(event)
 
         self.assertTrue(structure.hasMolecularMode())
         self.assertEqual(0.002, structure.getvar("uintra"))
         self.assertEqual(0.02, structure.getvar("uinter"))
         self.assertEqual("1:2", structure.getMoleculeAtoms())
+        self.assertEqual("@1", panel.constraints["uintra"].formula)
         return
 
     def test_onCellRightClick(self):

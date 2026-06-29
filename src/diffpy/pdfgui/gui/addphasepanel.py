@@ -111,6 +111,7 @@ class AddPhasePanel(wx.Panel, PDFPanel):
         self.entryfit = None  # The fit in which to insert an item
         self.entryphase = None  # The phase under which to insert an item
         self.fullpath = ""  # The last loaded structure
+        self.molecular_mode = False
         return
 
     def readConfiguration(self):
@@ -194,11 +195,13 @@ class AddPhasePanel(wx.Panel, PDFPanel):
             newnode = self.treeCtrlMain.AddPhase(
                 self.entryfit, name, insertafter=self.entryphase, filename=self.fullpath
             )
+            self._configureNewPhase(newnode)
 
             self.mainFrame.setMode("fitting")
             self.treeCtrlMain.SetItemBold(self.entrypoint, False)
             self.treeCtrlMain.UnselectAll()
             self.mainFrame.makeTreeSelection(newnode)
+            self._showMolecularPage()
             self.validateStructure(newnode)
         d.Destroy()
         return
@@ -213,13 +216,35 @@ class AddPhasePanel(wx.Panel, PDFPanel):
 
         # Create the phase
         newnode = self.treeCtrlMain.AddPhase(self.entryfit, label, insertafter=self.entryphase)
+        self._configureNewPhase(newnode)
 
         # Go to the new node
         self.mainFrame.setMode("fitting")
         self.treeCtrlMain.SetItemBold(self.entrypoint, False)
         self.treeCtrlMain.UnselectAll()
         self.mainFrame.makeTreeSelection(newnode)
+        self._showMolecularPage()
         self.treeCtrlMain.EditLabel(newnode)
+        return
+
+    def _configureNewPhase(self, node):
+        """Apply add-panel options to a newly created phase."""
+        if self.molecular_mode:
+            struc = self.treeCtrlMain.GetControlData(node)
+            struc.setMolecularMode(True)
+            struc.setMoleculeAtoms("all")
+        return
+
+    def _showMolecularPage(self):
+        """Select the Molecular phase tab when adding molecular phases."""
+        if not self.molecular_mode:
+            return
+        panel = getattr(self.mainFrame, "rightPanel", None)
+        notebook = getattr(panel, "notebook_phase", None)
+        if notebook is not None:
+            notebook.SetSelection(2)
+            panel.focusedId = 2
+            panel.refresh()
         return
 
     def onCancel(self, event):  # wxGlade: AddPhasePanel.<event_handler>
@@ -268,6 +293,10 @@ class AddPhasePanel(wx.Panel, PDFPanel):
         self.entrypoint = entrypoint
         self.entryphase = entryphase
         self.entryfit = entryfit
+        title = "Load a molecular structure from file." if self.molecular_mode else "Load a structure from file."
+        self.labelOpenPhase.SetLabel(title)
+        title = "Create a molecular structure from scratch." if self.molecular_mode else "Create a structure from scratch."
+        self.labelCreatePhase.SetLabel(title)
 
         # Make the entry point bold.
         self.treeCtrlMain.SetItemBold(self.entrypoint)

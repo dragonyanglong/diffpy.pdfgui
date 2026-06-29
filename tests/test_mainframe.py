@@ -65,6 +65,14 @@ class TestMainFrame(GUITestCase):
         self.assertIs(self.frame.toolBar.GetParent(), self.frame.toolBarPanel)
         return
 
+    def test_phases_menu_has_new_molecular_phase_second(self):
+        "check Phases menu exposes New Molecular Phase as the second row"
+        items = self.frame.phasesMenu.GetMenuItems()
+        self.assertEqual("New Phase", items[0].GetItemLabelText())
+        self.assertEqual("New Molecular Phase", items[1].GetItemLabelText())
+        self.assertTrue(items[2].IsSeparator())
+        return
+
     def test_updateFittingOutput(self):
         "check MainFrame._updateFittingOutput method"
         class FittingOutput(object):
