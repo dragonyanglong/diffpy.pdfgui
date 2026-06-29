@@ -248,16 +248,9 @@ class Calculation(PDFComponent):
 
     def _configureMolecularCMIPhaseGenerator(self, generator, struc):
         """Apply phase-specific PDFgui options to a molecular generator."""
-        generator.delta1.value = struc.getvar("delta1")
-        generator.delta2.value = struc.getvar("delta2")
-        calculator = generator._calc
-        if struc.getvar("spdiameter"):
-            calculator.addEnvelope("sphericalshape")
-            calculator.spdiameter = struc.getvar("spdiameter")
-        if struc.getvar("stepcut"):
-            calculator.addEnvelope("stepcut")
-            calculator.stepcut = struc.getvar("stepcut")
-        apply_pdffit_sharpness(calculator, struc)
+        # Match the standard DiffPy-CMI molecular PDF protocol:
+        # mol + wcrst - wmol use ADP broadening only, with no PDFgui
+        # correlated-motion or shape-envelope modifiers.
         return
 
     def _calculateMolecularPhase(self, pc, struc):

@@ -108,6 +108,14 @@ def test_large_uinter_broadens_high_r_molecular_pdf_when_all_atoms_are_selected(
     assert broad_inter < 0.1 * narrow_inter
 
 
+def test_molecular_calculation_ignores_pdfgui_correlated_motion_terms():
+    """Check molecular calculation follows the standard CMI ADP-only protocol."""
+    baseline = _calculate_c6h6_with_molecular_delta(0.0, 0.0)
+    with_delta = _calculate_c6h6_with_molecular_delta(3.0, 3.0)
+
+    assert max(abs(v1 - v2) for v1, v2 in zip(baseline, with_delta)) < 1e-12
+
+
 def test_molecular_fit_matches_calculation_when_all_atoms_are_selected(tmp_path):
     """Check fitting uses the same all-selection molecular PDF model as calculation."""
     datafile_path = tmp_path / "C6H6_all_molecular.gr"
@@ -151,6 +159,26 @@ def test_molecular_fit_matches_calculation_when_all_atoms_are_selected(tmp_path)
     assert fitting.rw < 0.03
     assert fitting.parameters[1].refined == pytest.approx(target_uintra, abs=2e-4)
     assert fitting.parameters[2].refined == pytest.approx(target_uinter, abs=5e-4)
+
+
+def _calculate_c6h6_with_molecular_delta(delta1, delta2):
+    """Return molecular C6H6 Gcalc with explicitly set delta parameters."""
+    control = PDFGuiControl()
+    fit = control.newFitting("C6H6 molecular delta check")
+    structure = control.loadStructure(fit, datafile("molecular/C6H6.cif"))
+    structure.setMolecularMode(True)
+    structure.setMoleculeAtoms("all")
+    structure.setvar("uintra", 0.0015)
+    structure.setvar("uinter", 0.018)
+    structure.setvar("delta1", delta1)
+    structure.setvar("delta2", delta2)
+    calc = control.newCalculation(fit, "C6H6 molecular delta check")
+    _configure_pdf_settings(calc)
+    calc.setRGrid(0.5, 0.05, 12.0)
+
+    calc.calculate()
+
+    return calc.Gcalc
 
 
 def _calculate_c6h6_high_r_inter_amplitude(uinter):
