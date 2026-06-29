@@ -18,7 +18,6 @@
 
 import wx
 
-from diffpy.pdfgui.gui.fitmolecularconfigurepanel import FitMolecularConfigurePanel
 from diffpy.pdfgui.gui.parameterspanel import ParametersPanel
 from diffpy.pdfgui.gui.pdfpanel import PDFPanel
 from diffpy.pdfgui.gui.resultspanel import ResultsPanel
@@ -30,10 +29,8 @@ class FitNotebookPanel(wx.Panel, PDFPanel):
         kwds["style"] = kwds.get("style", 0) | wx.TAB_TRAVERSAL
         wx.Panel.__init__(self, *args, **kwds)
         self.fitnotebook = wx.Notebook(self, wx.ID_ANY, style=0)
-        self.molecularConfigurePanel = FitMolecularConfigurePanel(self.fitnotebook, wx.ID_ANY)
         self.parametersPanel = ParametersPanel(self.fitnotebook, wx.ID_ANY)
         self.resultsPanel = ResultsPanel(self.fitnotebook, wx.ID_ANY)
-        self._notebookMode = None
         self.fit = None
         self.mainFrame = None
 
@@ -53,7 +50,8 @@ class FitNotebookPanel(wx.Panel, PDFPanel):
     def __do_layout(self):
         # begin wxGlade: FitNotebookPanel.__do_layout
         sizer_1 = wx.BoxSizer(wx.HORIZONTAL)
-        self._syncNotebookPages()
+        self.fitnotebook.AddPage(self.parametersPanel, "Parameters")
+        self.fitnotebook.AddPage(self.resultsPanel, "Results")
         sizer_1.Add(self.fitnotebook, 1, wx.EXPAND, 0)
         self.SetSizer(sizer_1)
         sizer_1.Fit(self)
@@ -76,45 +74,12 @@ class FitNotebookPanel(wx.Panel, PDFPanel):
         """Refresh the panels."""
         if not self.fit:
             return
-        self._syncNotebookPages()
         panel = self.fitnotebook.GetCurrentPage()
         panel.mainFrame = self.mainFrame
-        panel.fit = self.fit
-        if hasattr(panel, "parameters"):
-            panel.parameters = self.fit.parameters
         panel.refresh()
-        return
-
-    def _syncNotebookPages(self):
-        """Switch notebook pages for regular and molecular fits."""
-        molecular = bool(self.fit and self.fit.hasMolecularMode())
-        mode = "molecular" if molecular else "regular"
-        if mode == self._notebookMode:
-            return
-        selection = self.fitnotebook.GetSelection()
-        while self.fitnotebook.GetPageCount():
-            self.fitnotebook.RemovePage(0)
-        self.molecularConfigurePanel.Hide()
-        self.parametersPanel.Hide()
-        self.resultsPanel.Hide()
-        if molecular:
-            self.molecularConfigurePanel.Show()
-            self.parametersPanel.Show()
-            self.resultsPanel.Show()
-            self.fitnotebook.AddPage(self.molecularConfigurePanel, "MolecularConfigure")
-            self.fitnotebook.AddPage(self.parametersPanel, "Constraints")
-            self.fitnotebook.AddPage(self.resultsPanel, "Results")
-        else:
-            self.parametersPanel.Show()
-            self.resultsPanel.Show()
-            self.fitnotebook.AddPage(self.parametersPanel, "Parameters")
-            self.fitnotebook.AddPage(self.resultsPanel, "Results")
-        if selection != wx.NOT_FOUND and selection < self.fitnotebook.GetPageCount():
-            self.fitnotebook.SetSelection(selection)
-        else:
-            self.fitnotebook.SetSelection(0)
-        self._notebookMode = mode
-        return
+        panel.fit = self.fit
+        panel.parameters = self.fit.parameters
+        panel.refresh()
 
     # Overloaded from Panel.
     def Enable(self, enable=True):
@@ -123,7 +88,6 @@ class FitNotebookPanel(wx.Panel, PDFPanel):
         outputPanel is immune from this, since it needs to be interacted
         with.
         """
-        self.molecularConfigurePanel.Enable(enable)
         self.parametersPanel.Enable(enable)
         return
 

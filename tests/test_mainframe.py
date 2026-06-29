@@ -123,8 +123,8 @@ class TestMainFrame(GUITestCase):
         self.assertEqual(["Parameters", "Results"], labels)
         return
 
-    def test_fit_notebook_uses_molecular_tabs_for_molecular_fit(self):
-        "check molecular fits use the molecular fit notebook"
+    def test_fit_notebook_uses_regular_tabs_for_molecular_fit(self):
+        "check molecular fits keep the legacy fit notebook"
         tree = self.frame.treeCtrlMain
         fit = tree.AddFit("Molecular Notebook Fit", molecular=True)
         tree.UnselectAll()
@@ -132,7 +132,7 @@ class TestMainFrame(GUITestCase):
 
         nb = self.frame.rightPanel.fitnotebook
         labels = [nb.GetPageText(i) for i in range(nb.GetPageCount())]
-        self.assertEqual(["MolecularConfigure", "Constraints", "Results"], labels)
+        self.assertEqual(["Parameters", "Results"], labels)
         return
 
     def test_molecular_fit_marks_added_phases_molecular(self):

@@ -19,6 +19,7 @@
 import wx
 import wx.grid
 
+from diffpy.pdfgui.control.constraint import Constraint
 from diffpy.pdfgui.control.controlerrors import TempControlSelectError
 from diffpy.pdfgui.gui import phasepanelutils, tooltips
 from diffpy.pdfgui.gui.insertrowsdialog import InsertRowsDialog
@@ -177,6 +178,40 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         self.textCtrlStepcut = wx.TextCtrl(self, wx.ID_ANY, "", style=wx.TE_PROCESS_ENTER)
         grid_sizer_4.Add(self.textCtrlStepcut, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 0)
 
+        self.sizerMolecularParameters = wx.StaticBoxSizer(wx.StaticBox(self, wx.ID_ANY, ""), wx.HORIZONTAL)
+        sizerMain.Add(self.sizerMolecularParameters, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 5)
+
+        grid_sizer_molecular = wx.FlexGridSizer(2, 6, 0, 0)
+        self.sizerMolecularParameters.Add(grid_sizer_molecular, 1, wx.EXPAND, 0)
+
+        self.labelMoleculeAtoms = wx.StaticText(self, wx.ID_ANY, "Molecule atoms")
+        grid_sizer_molecular.Add(self.labelMoleculeAtoms, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.ALL, 5)
+        self.textCtrlMoleculeAtoms = wx.TextCtrl(self, wx.ID_ANY, "all", style=wx.TE_PROCESS_ENTER)
+        self.textCtrlMoleculeAtoms.SetMinSize((180, -1))
+        grid_sizer_molecular.Add(self.textCtrlMoleculeAtoms, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 0)
+
+        self.labelUintra = wx.StaticText(self, wx.ID_ANY, "Uintra")
+        grid_sizer_molecular.Add(self.labelUintra, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.ALL, 5)
+        self.textCtrlUintra = wx.TextCtrl(self, wx.ID_ANY, "", style=wx.TE_PROCESS_ENTER)
+        grid_sizer_molecular.Add(self.textCtrlUintra, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 0)
+
+        self.labelUinter = wx.StaticText(self, wx.ID_ANY, "Uinter")
+        grid_sizer_molecular.Add(self.labelUinter, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.ALL, 5)
+        self.textCtrlUinter = wx.TextCtrl(self, wx.ID_ANY, "", style=wx.TE_PROCESS_ENTER)
+        grid_sizer_molecular.Add(self.textCtrlUinter, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 0)
+
+        self.labelUintraConstraint = wx.StaticText(self, wx.ID_ANY, "Uintra constraint")
+        grid_sizer_molecular.Add(self.labelUintraConstraint, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.ALL, 5)
+        self.textCtrlUintraConstraint = wx.TextCtrl(self, wx.ID_ANY, "", style=wx.TE_PROCESS_ENTER)
+        grid_sizer_molecular.Add(self.textCtrlUintraConstraint, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 0)
+
+        self.labelUinterConstraint = wx.StaticText(self, wx.ID_ANY, "Uinter constraint")
+        grid_sizer_molecular.Add(self.labelUinterConstraint, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.ALL, 5)
+        self.textCtrlUinterConstraint = wx.TextCtrl(self, wx.ID_ANY, "", style=wx.TE_PROCESS_ENTER)
+        grid_sizer_molecular.Add(self.textCtrlUinterConstraint, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 0)
+        grid_sizer_molecular.Add((20, 10), 0, 0, 0)
+        grid_sizer_molecular.Add((20, 10), 0, 0, 0)
+
         sizerAtoms = wx.StaticBoxSizer(wx.StaticBox(self, wx.ID_ANY, ""), wx.VERTICAL)
         sizerMain.Add(sizerAtoms, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 5)
 
@@ -272,6 +307,17 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
             "textCtrlGamma",
         )
         self._setNumericTextCtrlSizes()
+        self._molecularTextCtrls = (
+            "textCtrlMoleculeAtoms",
+            "textCtrlUintra",
+            "textCtrlUinter",
+            "textCtrlUintraConstraint",
+            "textCtrlUinterConstraint",
+        )
+        self._molecularConstraintTextCtrls = {
+            "textCtrlUintraConstraint": "uintra",
+            "textCtrlUinterConstraint": "uinter",
+        }
 
         # bind onSetFocus onKillFocus events to text controls
         for tname in self.lConstraintsMap:
@@ -279,13 +325,28 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
             self.__dict__[tname].Bind(wx.EVT_KILL_FOCUS, self.onKillFocus)
             self.__dict__[tname].SetValidator(TextValidator(FLOAT_ONLY))
             self.__dict__[tname].Bind(wx.EVT_KEY_DOWN, self.onTextCtrlKey)
+        for tname in ("textCtrlUintra", "textCtrlUinter"):
+            self.__dict__[tname].SetMinSize(self.NUMERIC_TEXTCTRL_SIZE)
+            self.__dict__[tname].SetValidator(TextValidator(FLOAT_ONLY))
+            self.__dict__[tname].Bind(wx.EVT_SET_FOCUS, self.onSetFocus)
+            self.__dict__[tname].Bind(wx.EVT_KILL_FOCUS, self.onKillFocus)
+            self.__dict__[tname].Bind(wx.EVT_KEY_DOWN, self.onTextCtrlKey)
+        for tname in self._molecularConstraintTextCtrls:
+            self.__dict__[tname].SetMinSize((140, -1))
+            self.__dict__[tname].Bind(wx.EVT_SET_FOCUS, self.onSetFocus)
+            self.__dict__[tname].Bind(wx.EVT_KILL_FOCUS, self.onMolecularConstraint)
+            self.__dict__[tname].Bind(wx.EVT_KEY_DOWN, self.onTextCtrlKey)
 
         self.textCtrlIncludedPairs.Bind(wx.EVT_SET_FOCUS, self.onSetFocus)
         self.textCtrlIncludedPairs.Bind(wx.EVT_KILL_FOCUS, self.onSelectedPairs)
         self.textCtrlIncludedPairs.Bind(wx.EVT_KEY_DOWN, self.onTextCtrlKey)
+        self.textCtrlMoleculeAtoms.Bind(wx.EVT_SET_FOCUS, self.onSetFocus)
+        self.textCtrlMoleculeAtoms.Bind(wx.EVT_KILL_FOCUS, self.onMoleculeAtoms)
+        self.textCtrlMoleculeAtoms.Bind(wx.EVT_KEY_DOWN, self.onTextCtrlKey)
 
         # define tooltips
         self.setToolTips(tooltips.phasepanel)
+        self._setMolecularToolTips()
         # make sure tooltips exist for all lConstraintsMap controls as
         # this is later assumed in restrictConstrainedParameters code
         for tname in self.lConstraintsMap:
@@ -293,6 +354,7 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
 
         # catch key events and apply them to the grid
         self.Bind(wx.EVT_KEY_DOWN, self.onKey)
+        self.sizerMolecularParameters.ShowItems(False)
         return
 
     def _setNumericTextCtrlSizes(self):
@@ -314,6 +376,7 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
 
     def refresh(self):
         """Refreshes widgets on the panel."""
+        self._refreshMolecularControls()
         phasepanelutils.refreshTextCtrls(self)
         pairs = self.structure.getSelectedPairs()
         self.textCtrlIncludedPairs.SetValue(pairs)
@@ -330,6 +393,35 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
             wx.CallAfter(self.textCtrlA.SetFocus)
             if focusowner is not None:
                 wx.CallAfter(focusowner.SetFocus)
+        return
+
+    def _setMolecularToolTips(self):
+        """Set tooltips for molecular controls."""
+        tips = {
+            "textCtrlMoleculeAtoms": "Atoms that define one molecule, for example all or 1:18",
+            "textCtrlUintra": "Isotropic ADP for intramolecular distances",
+            "textCtrlUinter": "Isotropic ADP for intermolecular distances",
+            "textCtrlUintraConstraint": "Optional refinement formula, for example @1",
+            "textCtrlUinterConstraint": "Optional refinement formula, for example @2",
+        }
+        for name, tip in tips.items():
+            getattr(self, name).SetToolTip(tip)
+        return
+
+    def _refreshMolecularControls(self):
+        """Show and populate molecular controls for molecular phases."""
+        molecular = bool(self.structure and self.structure.hasMolecularMode())
+        self.labelPanelName.SetLabel("Molecular Phase Configuration" if molecular else "Phase Configuration")
+        self.sizerMolecularParameters.ShowItems(molecular)
+        if molecular:
+            self.textCtrlMoleculeAtoms.SetValue(self.structure.getMoleculeAtoms())
+            self.textCtrlUintra.SetValue(phasepanelutils.float2str(self.structure.pdffit.get("uintra", 0.001)))
+            self.textCtrlUinter.SetValue(phasepanelutils.float2str(self.structure.pdffit.get("uinter", 0.01)))
+            uintra_constraint = self.constraints.get("uintra")
+            uinter_constraint = self.constraints.get("uinter")
+            self.textCtrlUintraConstraint.SetValue(uintra_constraint.formula if uintra_constraint else "")
+            self.textCtrlUinterConstraint.SetValue(uinter_constraint.formula if uinter_constraint else "")
+        self.Layout()
         return
 
     def restrictConstrainedParameters(self):
@@ -435,6 +527,10 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
                 self.structure.pdffit["stepcut"] = value
             elif id == self.textCtrlSpdiameter.GetId():
                 self.structure.pdffit["spdiameter"] = value
+            elif id == self.textCtrlUintra.GetId():
+                self.structure.setvar("uintra", value)
+            elif id == self.textCtrlUinter.GetId():
+                self.structure.setvar("uinter", value)
 
             return value
 
@@ -525,6 +621,41 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         self.structure.setSelectedPairs(value)
         value = self.structure.getSelectedPairs()
         self.textCtrlIncludedPairs.SetValue(value)
+        event.Skip()
+        return
+
+    def onMoleculeAtoms(self, event):
+        """Check and store molecule atom selection."""
+        if not self.mainFrame:
+            return
+        value = self.textCtrlMoleculeAtoms.GetValue()
+        if value != self._focusedText:
+            self.structure.setMoleculeAtoms(value)
+            self.mainFrame.needsSave()
+            self._refreshMolecularControls()
+        self._focusedText = None
+        event.Skip()
+        return
+
+    def onMolecularConstraint(self, event):
+        """Store changed molecular ADP constraints."""
+        if not self.mainFrame:
+            return
+        textctrl = event.GetEventObject()
+        value = textctrl.GetValue().strip()
+        if value != self._focusedText:
+            key = None
+            for name, varname in self._molecularConstraintTextCtrls.items():
+                if textctrl is getattr(self, name):
+                    key = varname
+                    break
+            if value:
+                self.constraints[key] = Constraint(value)
+            else:
+                self.constraints.pop(key, None)
+            self.mainFrame.needsSave()
+            self._refreshMolecularControls()
+        self._focusedText = None
         event.Skip()
         return
 

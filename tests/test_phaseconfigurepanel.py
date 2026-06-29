@@ -21,7 +21,6 @@ from testutils import GUITestCase, clickcell, datafile, overrideclipboard, toolt
 
 from diffpy.pdfgui.gui.mainframe import MainFrame
 from diffpy.pdfgui.gui.phaseconfigurepanel import PhaseConfigurePanel
-from diffpy.pdfgui.gui.phasemolecularpanel import PhaseMolecularPanel
 
 # ----------------------------------------------------------------------------
 
@@ -80,11 +79,6 @@ class TestPhaseConfigurePanel(GUITestCase):
         widths = {getattr(panel, name).GetMinSize().width for name in panel._numericTextCtrls}
         self.assertEqual({panel.NUMERIC_TEXTCTRL_SIZE[0]}, widths)
 
-        panel = phasepanel.notebook_phase_pane_Molecular
-        self.assertIsInstance(panel, PhaseMolecularPanel)
-        widths = {getattr(panel, name).GetMinSize().width for name in panel._numericTextCtrls}
-        self.assertEqual({panel.NUMERIC_TEXTCTRL_SIZE[0]}, widths)
-
         panel = nb.GetPage(2)
         widths = {getattr(panel, name).GetMinSize().width for name in panel._numericTextCtrls}
         self.assertEqual({panel.NUMERIC_TEXTCTRL_SIZE[0]}, widths)
@@ -120,26 +114,23 @@ class TestPhaseConfigurePanel(GUITestCase):
         self.assertEqual("3.0385", panel.gridAtoms.GetCellValue(0, 3))
         return
 
-    def test_configure_panel_keeps_molecular_controls_separate(self):
-        "check molecular PDF controls are not on the regular configure panel"
+    def test_regular_configure_hides_molecular_controls(self):
+        "check regular phase configure keeps molecular controls hidden"
         panel = self.panel
-        self.assertFalse(hasattr(panel, "checkBoxMolecularMode"))
-        self.assertFalse(hasattr(panel, "textCtrlUintra"))
-        self.assertFalse(hasattr(panel, "textCtrlUinter"))
-        self.assertFalse(hasattr(panel, "textCtrlMoleculeAtoms"))
+        self.assertEqual("Phase Configuration", panel.labelPanelName.GetLabel())
+        self.assertFalse(panel.labelMoleculeAtoms.IsShown())
+        self.assertFalse(panel.textCtrlUintra.IsShown())
         return
 
-    def test_regular_phase_hides_molecular_tab(self):
+    def test_regular_phase_uses_legacy_phase_tabs(self):
         "check ordinary phases keep the legacy three-tab layout"
-        phasepanel = self.frame.rightPanel
-        nb = phasepanel.notebook_phase
+        nb = self.frame.rightPanel.notebook_phase
         labels = [nb.GetPageText(i) for i in range(nb.GetPageCount())]
         self.assertEqual(["Configure", "Constraints", "Results"], labels)
-        self.assertFalse(phasepanel.notebook_phase_pane_Molecular.IsShown())
         return
 
-    def test_molecular_phase_shows_molecular_tab(self):
-        "check molecular phases expose the Molecular tab"
+    def test_molecular_phase_uses_molecular_configure_tab(self):
+        "check molecular phases expose MolecularConfigure as the first tab"
         tree = self.frame.treeCtrlMain
         fit = tree.AddFit("Molecular Tab Fit")
         phase = tree.AddPhase(fit, "Ni.stru", filename=datafile("Ni.stru"))
@@ -152,8 +143,10 @@ class TestPhaseConfigurePanel(GUITestCase):
         phasepanel = self.frame.rightPanel
         nb = phasepanel.notebook_phase
         labels = [nb.GetPageText(i) for i in range(nb.GetPageCount())]
-        self.assertEqual(["Configure", "Constraints", "Molecular", "Results"], labels)
-        self.assertNotEqual(wx.NOT_FOUND, nb.FindPage(phasepanel.notebook_phase_pane_Molecular))
+        self.assertEqual(["MolecularConfigure", "Constraints", "Results"], labels)
+        panel = nb.GetPage(0)
+        self.assertEqual("Molecular Phase Configuration", panel.labelPanelName.GetLabel())
+        self.assertTrue(panel.labelMoleculeAtoms.IsShown())
         return
 
     def test_molecular_mode_marks_selected_atom_adps_read_only(self):
@@ -174,19 +167,12 @@ class TestPhaseConfigurePanel(GUITestCase):
         self.assertFalse(panel.gridAtoms.IsReadOnly(2, 4))
         return
 
-    def test_molecular_panel_updates_phase(self):
-        "check molecular PDF panel updates phase settings and constraints"
-        panel = self.frame.rightPanel.notebook_phase_pane_Molecular
-        assert isinstance(panel, PhaseMolecularPanel)
-        panel.structure = self.panel.structure
-        panel.constraints = self.panel.constraints
-        panel.mainFrame = self.frame
-        panel.refresh()
-
+    def test_molecular_configure_updates_phase(self):
+        "check molecular PDF controls on Configure update phase settings"
+        panel = self.panel
         structure = panel.structure
-        self.assertFalse(structure.hasMolecularMode())
-        panel.checkBoxMolecularMode.SetValue(True)
-        panel.onMolecularMode(wx.PyCommandEvent(wx.EVT_CHECKBOX.typeId, panel.checkBoxMolecularMode.GetId()))
+        structure.setMolecularMode(True)
+        panel.refresh()
         panel.textCtrlUintra.SetValue("0.002")
         panel._focusedText = "0.001"
         event = wx.FocusEvent(wx.EVT_KILL_FOCUS.typeId, panel.textCtrlUintra.GetId())
@@ -204,7 +190,7 @@ class TestPhaseConfigurePanel(GUITestCase):
         panel._focusedText = ""
         event = wx.FocusEvent(wx.EVT_KILL_FOCUS.typeId, panel.textCtrlUintraConstraint.GetId())
         event.SetEventObject(panel.textCtrlUintraConstraint)
-        panel.onConstraint(event)
+        panel.onMolecularConstraint(event)
 
         self.assertTrue(structure.hasMolecularMode())
         self.assertEqual(0.002, structure.getvar("uintra"))
