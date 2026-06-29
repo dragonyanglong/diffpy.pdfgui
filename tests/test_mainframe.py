@@ -111,6 +111,41 @@ class TestMainFrame(GUITestCase):
         self.assertEqual(tree.molecularfitbmid, tree.GetItemImage(newfit))
         return
 
+    def test_fit_notebook_uses_regular_tabs_for_regular_fit(self):
+        "check regular fits keep the legacy fit notebook"
+        tree = self.frame.treeCtrlMain
+        fit = tree.AddFit("Regular Notebook Fit")
+        tree.UnselectAll()
+        self.frame.makeTreeSelection(fit)
+
+        nb = self.frame.rightPanel.fitnotebook
+        labels = [nb.GetPageText(i) for i in range(nb.GetPageCount())]
+        self.assertEqual(["Parameters", "Results"], labels)
+        return
+
+    def test_fit_notebook_uses_molecular_tabs_for_molecular_fit(self):
+        "check molecular fits use the molecular fit notebook"
+        tree = self.frame.treeCtrlMain
+        fit = tree.AddFit("Molecular Notebook Fit", molecular=True)
+        tree.UnselectAll()
+        self.frame.makeTreeSelection(fit)
+
+        nb = self.frame.rightPanel.fitnotebook
+        labels = [nb.GetPageText(i) for i in range(nb.GetPageCount())]
+        self.assertEqual(["MolecularConfigure", "Constraints", "Results"], labels)
+        return
+
+    def test_molecular_fit_marks_added_phases_molecular(self):
+        "check phases in molecular fits are configured for molecular PDF"
+        tree = self.frame.treeCtrlMain
+        fit = tree.AddFit("Molecular Phase Defaults Fit", molecular=True)
+        phase = tree.AddPhase(fit, "Ni.stru")
+        structure = tree.GetControlData(phase)
+
+        self.assertTrue(structure.hasMolecularMode())
+        self.assertEqual("all", structure.getMoleculeAtoms())
+        return
+
     def test_updateFittingOutput(self):
         "check MainFrame._updateFittingOutput method"
         class FittingOutput(object):

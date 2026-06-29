@@ -436,6 +436,11 @@ class FitTree(wx.TreeCtrl):
 
             elif cdata is not None:
                 self.control.paste(cdata, pdata, label, pos)
+            struc = self.GetControlData(newphase)
+            if getattr(pdata, "hasMolecularMode", lambda: False)():
+                struc.setMolecularMode(True)
+                if not struc.getMoleculeAtoms():
+                    struc.setMoleculeAtoms("all")
             return newphase
         except Exception:
             self.Delete(newphase)
