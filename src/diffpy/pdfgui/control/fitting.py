@@ -1069,6 +1069,13 @@ class Fitting(Organizer):
                 "  sratio / rcut      : %s / %s"
                 % (self._formatCMINumber(refined.getvar("sratio")), self._formatCMINumber(refined.getvar("rcut")))
             )
+            if struc.hasMolecularMode():
+                lines.append("  Molecular PDF      : enabled")
+                lines.append("  Molecule atoms     : %s" % struc.getMoleculeAtoms())
+                lines.append(
+                    "  Uintra / Uinter    : %s / %s"
+                    % (self._formatCMINumber(refined.getvar("uintra")), self._formatCMINumber(refined.getvar("uinter")))
+                )
             latpars = [
                 self._formatValueWithUncertainty(
                     refined.getvar("lat(%i)" % i),

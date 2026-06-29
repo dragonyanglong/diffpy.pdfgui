@@ -415,6 +415,23 @@ def test_molecular_u_constraints_map_to_cmi_generators():
     assert all(atom.U11.value == pytest.approx(0.03) for atom in gmp_atoms)
 
 
+def test_molecular_results_summary_reports_settings():
+    _, fitting, structure, dataset = make_ni_fit("cmi-fit-molecular-summary")
+    structure.setMolecularMode(True)
+    structure.setMoleculeAtoms("1:2")
+    structure.setvar("uintra", 0.002)
+    structure.setvar("uinter", 0.02)
+    dataset.fitrmax = 5.0
+
+    fitting.getServer()
+    fitting.configure()
+    assert fitting.refine_step() is True
+
+    assert "Molecular PDF      : enabled" in fitting.res
+    assert "Molecule atoms     : 1:2" in fitting.res
+    assert "Uintra / Uinter    : 0.00200000 / 0.02000000" in fitting.res
+
+
 def test_cmi_refinement_results_survive_project_save_load(tmp_path):
     control, fitting, structure, dataset = make_ni_fit("cmi-fit-save-load")
     structure.constraints["lat(1)"] = Constraint("@1")

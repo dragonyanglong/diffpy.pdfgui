@@ -59,6 +59,10 @@ def refreshTextCtrls(panel):
         panel.textCtrlRcut.SetValue("")
         panel.textCtrlStepcut.SetValue("")
         panel.textCtrlSpdiameter.SetValue("")
+        if hasattr(panel, "textCtrlUintra"):
+            panel.textCtrlUintra.SetValue("")
+        if hasattr(panel, "textCtrlUinter"):
+            panel.textCtrlUinter.SetValue("")
 
     else:
         # update panel with values from panel.structure
@@ -76,6 +80,10 @@ def refreshTextCtrls(panel):
         panel.textCtrlRcut.SetValue(float2str(panel.structure.pdffit["rcut"]))
         panel.textCtrlStepcut.SetValue(float2str(panel.structure.pdffit["stepcut"]))
         panel.textCtrlSpdiameter.SetValue(float2str(panel.structure.pdffit["spdiameter"]))
+        if hasattr(panel, "textCtrlUintra"):
+            panel.textCtrlUintra.SetValue(float2str(panel.structure.pdffit.get("uintra", 0.001)))
+        if hasattr(panel, "textCtrlUinter"):
+            panel.textCtrlUinter.SetValue(float2str(panel.structure.pdffit.get("uinter", 0.01)))
     return
 
 

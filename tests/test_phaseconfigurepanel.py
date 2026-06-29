@@ -108,6 +108,25 @@ class TestPhaseConfigurePanel(GUITestCase):
         self.assertEqual("3.0385", panel.gridAtoms.GetCellValue(0, 3))
         return
 
+    def test_molecular_controls_update_phase(self):
+        "check molecular PDF controls update phase settings"
+        panel = self.panel
+        structure = panel.structure
+        self.assertFalse(structure.hasMolecularMode())
+
+        panel.checkBoxMolecularMode.SetValue(True)
+        panel.onMolecularMode(wx.PyCommandEvent(wx.EVT_CHECKBOX.typeId, panel.checkBoxMolecularMode.GetId()))
+        panel.applyTextCtrlChange(panel.textCtrlUintra.GetId(), "0.002")
+        panel.applyTextCtrlChange(panel.textCtrlUinter.GetId(), "0.02")
+        panel.textCtrlMoleculeAtoms.SetValue("1:2")
+        panel.onMoleculeAtoms(wx.FocusEvent(wx.EVT_KILL_FOCUS.typeId, panel.textCtrlMoleculeAtoms.GetId()))
+
+        self.assertTrue(structure.hasMolecularMode())
+        self.assertEqual(0.002, structure.getvar("uintra"))
+        self.assertEqual(0.02, structure.getvar("uinter"))
+        self.assertEqual("1:2", structure.getMoleculeAtoms())
+        return
+
     def test_onCellRightClick(self):
         "check right-click handling over the atoms grid."
         # disable modal gridAtoms.PopupMenu
