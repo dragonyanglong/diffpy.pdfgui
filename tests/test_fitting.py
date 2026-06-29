@@ -381,6 +381,7 @@ def test_molecular_mode_builds_three_cmi_generators():
     structure.setMoleculeAtoms("1:2")
     structure.setvar("uintra", 0.002)
     structure.setvar("uinter", 0.02)
+    dataset.pctype = "DPC"
     dataset.fitrmax = 5.0
 
     fitting.getServer()
@@ -388,6 +389,11 @@ def test_molecular_mode_builds_three_cmi_generators():
 
     generator_contexts = fitting._cmicontexts[0]["generators"]
     assert [context["molecular_role"] for context in generator_contexts] == ["gm", "gc", "gmp"]
+    assert [context["generator"].__class__.__name__ for context in generator_contexts] == [
+        "DebyePDFGenerator",
+        "PDFGenerator",
+        "DebyePDFGenerator",
+    ]
     assert [context["atom_map"] for context in generator_contexts] == [[0, 1], [0, 1, 2, 3], [0, 1]]
     assert fitting.refine_step() is True
     assert len(dataset.Gcalc) == len(dataset.crw)

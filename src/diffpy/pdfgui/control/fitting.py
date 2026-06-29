@@ -554,9 +554,10 @@ class Fitting(Organizer):
         molecule_intra, molecule_indices = self._moleculeStructure(struc, struc.getvar("uintra"))
         crystal_inter = self._structureWithSelectedIsotropicU(struc, struc.getvar("uinter"), molecule_indices)
         molecule_inter, _ = self._moleculeStructure(struc, struc.getvar("uinter"))
+        # Gm/Gmprime are isolated molecules; Gc is the periodic crystal term.
         specs = [
             ("gm", "DPC", molecule_intra, molecule_indices),
-            ("gc", dataset.pctype, crystal_inter, list(range(len(struc)))),
+            ("gc", "PC", crystal_inter, list(range(len(struc)))),
             ("gmp", "DPC", molecule_inter, molecule_indices),
         ]
         generator_contexts = []

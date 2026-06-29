@@ -270,8 +270,9 @@ class Calculation(PDFComponent):
         molecule_inter = self._molecularStructure(struc, uinter)
 
         r_gc = numpy.arange(self.rmin, self.rmax, self.rstep)
+        # Gm/Gmprime are isolated molecules; Gc is the periodic crystal term.
         gm_calc = self._newMolecularCMIPDFGenerator("gm", "DPC")
-        gc_calc = self._newMolecularCMIPDFGenerator("gc", self.pctype)
+        gc_calc = self._newMolecularCMIPDFGenerator("gc", "PC")
         gmp_calc = self._newMolecularCMIPDFGenerator("gmp", "DPC")
         for generator, phase in (
             (gm_calc, molecule_intra),

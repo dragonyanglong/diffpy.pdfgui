@@ -298,6 +298,31 @@ class TestCalculation(unittest.TestCase):
         self.assertEqual(0.0, calc.qmax)
         return
 
+    def test_molecular_calculation_uses_periodic_crystal_component(self):
+        """Check Gm/Gmprime use DebyePDF and Gc uses periodic PDF."""
+        control = PDFGuiControl()
+        fit = control.newFitting("fit")
+        struc = control.loadStructure(fit, "tests/testdata/Ni.stru")
+        struc.setMolecularMode(True)
+        struc.setMoleculeAtoms("1:2")
+        calc = control.newCalculation(fit, "calc_molecular_pc_types")
+        calc.pctype = "DPC"
+        calc.qmax = 20.0
+        calc.setRGrid(1.0, 0.1, 5.0)
+        created = []
+        new_generator = calc._newMolecularCMIPDFGenerator
+
+        def record_generator(name, pctype):
+            created.append((name, pctype))
+            return new_generator(name, pctype)
+
+        calc._newMolecularCMIPDFGenerator = record_generator
+
+        calc.calculate()
+
+        self.assertEqual([("gm", "DPC"), ("gc", "PC"), ("gmp", "DPC")], created)
+        return
+
     def test_molecular_mode_does_not_mutate_structure_adps(self):
         """Check molecular ADPs are applied on temporary structure copies."""
         control = PDFGuiControl()
