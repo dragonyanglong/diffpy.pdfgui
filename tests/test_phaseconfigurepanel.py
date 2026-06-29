@@ -51,7 +51,11 @@ class TestPhaseConfigurePanel(GUITestCase):
         structure.setMolecularMode(False)
         self.frame.treeCtrlMain.UnselectAll()
         self.frame.makeTreeSelection(self.original_phase)
-        self.panel = self.frame.rightPanel.notebook_phase.GetPage(0)
+        phasepanel = self.frame.rightPanel
+        phasepanel.notebook_phase.SetSelection(0)
+        phasepanel.focusedId = 0
+        phasepanel.refresh()
+        self.panel = phasepanel.notebook_phase.GetPage(0)
         assert isinstance(self.panel, PhaseConfigurePanel)
         return
 
@@ -120,6 +124,9 @@ class TestPhaseConfigurePanel(GUITestCase):
         self.assertEqual("Phase Configuration", panel.labelPanelName.GetLabel())
         self.assertFalse(panel.labelMoleculeAtoms.IsShown())
         self.assertFalse(panel.textCtrlUintra.IsShown())
+        self.assertEqual(11, panel.gridAtoms.GetNumberCols())
+        labels = [panel.gridAtoms.GetColLabelValue(i) for i in range(panel.gridAtoms.GetNumberCols())]
+        self.assertNotIn("molecule", labels)
         return
 
     def test_regular_phase_uses_legacy_phase_tabs(self):
@@ -146,7 +153,9 @@ class TestPhaseConfigurePanel(GUITestCase):
         self.assertEqual(["MolecularConfigure", "Constraints", "Results"], labels)
         panel = nb.GetPage(0)
         self.assertEqual("Molecular Phase Configuration", panel.labelPanelName.GetLabel())
-        self.assertTrue(panel.labelMoleculeAtoms.IsShown())
+        self.assertFalse(panel.labelMoleculeAtoms.IsShown())
+        labels = [panel.gridAtoms.GetColLabelValue(i) for i in range(panel.gridAtoms.GetNumberCols())]
+        self.assertEqual(["molecule", "Uintra", "Uinter"], labels[-3:])
         return
 
     def test_molecular_mode_marks_selected_atom_adps_read_only(self):
@@ -168,35 +177,59 @@ class TestPhaseConfigurePanel(GUITestCase):
         return
 
     def test_molecular_configure_updates_phase(self):
-        "check molecular PDF controls on Configure update phase settings"
+        "check molecular PDF table columns update phase settings"
         panel = self.panel
         structure = panel.structure
         structure.setMolecularMode(True)
+        structure.setMoleculeAtoms("1:2")
         panel.refresh()
-        panel.textCtrlUintra.SetValue("0.002")
-        panel._focusedText = "0.001"
-        event = wx.FocusEvent(wx.EVT_KILL_FOCUS.typeId, panel.textCtrlUintra.GetId())
-        event.SetEventObject(panel.textCtrlUintra)
-        panel.onKillFocus(event)
-        panel.textCtrlUinter.SetValue("0.02")
-        panel._focusedText = "0.01"
-        event = wx.FocusEvent(wx.EVT_KILL_FOCUS.typeId, panel.textCtrlUinter.GetId())
-        event.SetEventObject(panel.textCtrlUinter)
-        panel.onKillFocus(event)
-        panel.textCtrlMoleculeAtoms.SetValue("1:2")
-        panel._focusedText = "all"
-        panel.onMoleculeAtoms(wx.FocusEvent(wx.EVT_KILL_FOCUS.typeId, panel.textCtrlMoleculeAtoms.GetId()))
-        panel.textCtrlUintraConstraint.SetValue("@1")
-        panel._focusedText = ""
-        event = wx.FocusEvent(wx.EVT_KILL_FOCUS.typeId, panel.textCtrlUintraConstraint.GetId())
-        event.SetEventObject(panel.textCtrlUintraConstraint)
-        panel.onMolecularConstraint(event)
+
+        self.assertEqual("1", panel.gridAtoms.GetCellValue(0, panel.MOLECULE_COL))
+        self.assertEqual("", panel.gridAtoms.GetCellValue(2, panel.MOLECULE_COL))
+        self.assertEqual("0.001", panel.gridAtoms.GetCellValue(0, panel.UINTRA_COL))
+        self.assertEqual("", panel.gridAtoms.GetCellValue(2, panel.UINTRA_COL))
+
+        panel.applyCellChange(2, panel.MOLECULE_COL, "1")
+        panel.applyCellChange(0, panel.UINTRA_COL, "0.002")
+        panel.applyCellChange(1, panel.UINTER_COL, "0.02")
 
         self.assertTrue(structure.hasMolecularMode())
         self.assertEqual(0.002, structure.getvar("uintra"))
         self.assertEqual(0.02, structure.getvar("uinter"))
-        self.assertEqual("1:2", structure.getMoleculeAtoms())
-        self.assertEqual("@1", panel.constraints["uintra"].formula)
+        self.assertEqual("1, 2, 3", structure.getMoleculeAtoms())
+        return
+
+    def test_molecular_constraints_update_shared_u_parameters(self):
+        "check molecular U constraints are edited from the Constraints tab"
+        tree = self.frame.treeCtrlMain
+        fit = tree.AddFit("Molecular Constraint Fit")
+        phase = tree.AddPhase(fit, "Ni.stru", filename=datafile("Ni.stru"))
+        structure = tree.GetControlData(phase)
+        structure.setMolecularMode(True)
+        structure.setMoleculeAtoms("1:2")
+        tree.UnselectAll()
+        self.frame.makeTreeSelection(phase)
+
+        phasepanel = self.frame.rightPanel
+        phasepanel.notebook_phase.SetSelection(1)
+        phasepanel.focusedId = 1
+        phasepanel.refresh()
+        constraints_panel = phasepanel.notebook_phase.GetPage(1)
+        constraints_panel.refresh()
+        labels = [
+            constraints_panel.gridAtoms.GetColLabelValue(i)
+            for i in range(constraints_panel.gridAtoms.GetNumberCols())
+        ]
+        self.assertEqual(["molecule", "Uintra", "Uinter"], labels[-3:])
+        self.assertTrue(constraints_panel.gridAtoms.IsReadOnly(0, constraints_panel.MOLECULE_COL))
+        self.assertFalse(constraints_panel.gridAtoms.IsReadOnly(0, constraints_panel.UINTRA_COL))
+        self.assertTrue(constraints_panel.gridAtoms.IsReadOnly(2, constraints_panel.UINTRA_COL))
+
+        constraints_panel.applyCellChange(0, constraints_panel.UINTRA_COL, "@1")
+        constraints_panel.applyCellChange(1, constraints_panel.UINTER_COL, "@2")
+
+        self.assertEqual("@1", constraints_panel.constraints["uintra"].formula)
+        self.assertEqual("@2", constraints_panel.constraints["uinter"].formula)
         return
 
     def test_onCellRightClick(self):

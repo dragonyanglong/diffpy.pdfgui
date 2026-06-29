@@ -44,6 +44,9 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
     """
 
     NUMERIC_TEXTCTRL_SIZE = (90, -1)
+    MOLECULE_COL = 11
+    UINTRA_COL = 12
+    UINTER_COL = 13
 
     def __init__(self, *args, **kwds):
         PDFPanel.__init__(self)
@@ -409,20 +412,42 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         return
 
     def _refreshMolecularControls(self):
-        """Show and populate molecular controls for molecular phases."""
+        """Refresh molecular phase title and keep legacy molecular row hidden."""
         molecular = bool(self.structure and self.structure.hasMolecularMode())
         self.labelPanelName.SetLabel("Molecular Phase Configuration" if molecular else "Phase Configuration")
-        self.sizerMolecularParameters.ShowItems(molecular)
-        if molecular:
-            self.textCtrlMoleculeAtoms.SetValue(self.structure.getMoleculeAtoms())
-            self.textCtrlUintra.SetValue(phasepanelutils.float2str(self.structure.pdffit.get("uintra", 0.001)))
-            self.textCtrlUinter.SetValue(phasepanelutils.float2str(self.structure.pdffit.get("uinter", 0.01)))
-            uintra_constraint = self.constraints.get("uintra")
-            uinter_constraint = self.constraints.get("uinter")
-            self.textCtrlUintraConstraint.SetValue(uintra_constraint.formula if uintra_constraint else "")
-            self.textCtrlUinterConstraint.SetValue(uinter_constraint.formula if uinter_constraint else "")
+        self.sizerMolecularParameters.ShowItems(False)
         self.Layout()
         return
+
+    def _refreshMolecularAtomColumns(self):
+        """Populate molecular atom membership and U columns."""
+        if not self.structure or not self.structure.hasMolecularMode():
+            return
+        molecule_rows = set(self.structure.getMoleculeAtomIndices())
+        uintra = phasepanelutils.float2str(self.structure.pdffit.get("uintra", 0.001))
+        uinter = phasepanelutils.float2str(self.structure.pdffit.get("uinter", 0.01))
+        gray = wx.SystemSettings.GetColour(wx.SYS_COLOUR_GRAYTEXT)
+
+        for row in range(self.gridAtoms.GetNumberRows()):
+            is_molecule = row in molecule_rows
+            self.gridAtoms.SetCellValue(row, self.MOLECULE_COL, "1" if is_molecule else "")
+            self.gridAtoms.SetCellRenderer(row, self.MOLECULE_COL, wx.grid.GridCellBoolRenderer())
+            self.gridAtoms.SetCellEditor(row, self.MOLECULE_COL, wx.grid.GridCellBoolEditor())
+            self.gridAtoms.SetCellAlignment(row, self.MOLECULE_COL, wx.ALIGN_CENTER, wx.ALIGN_CENTER)
+            self.gridAtoms.SetReadOnly(row, self.MOLECULE_COL, False)
+            self.gridAtoms.SetCellBackgroundColour(row, self.MOLECULE_COL, wx.NullColour)
+
+            self.gridAtoms.SetCellValue(row, self.UINTRA_COL, uintra if is_molecule else "")
+            self.gridAtoms.SetCellValue(row, self.UINTER_COL, uinter if is_molecule else "")
+            for col in (self.UINTRA_COL, self.UINTER_COL):
+                constrained = self._molecularUVarName(col) in self.constraints
+                self.gridAtoms.SetReadOnly(row, col, (not is_molecule) or constrained)
+                self.gridAtoms.SetCellBackgroundColour(row, col, gray if (not is_molecule or constrained) else wx.NullColour)
+        return
+
+    def _molecularUVarName(self, col):
+        """Map a molecular U column to its parameter name."""
+        return {self.UINTRA_COL: "uintra", self.UINTER_COL: "uinter"}.get(col)
 
     def restrictConstrainedParameters(self):
         """Set 'read-only' boxes that correspond to constrained
@@ -449,7 +474,7 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         cols = self.gridAtoms.GetNumberCols()
 
         for i in range(rows):
-            for j in range(1, cols):
+            for j in range(1, min(cols, 1 + len(self.lAtomConstraints))):
                 var = self.lAtomConstraints[j - 1]
                 var += "(%i)" % (i + 1)
                 if var in self.constraints:
@@ -462,6 +487,7 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
                     self.gridAtoms.SetCellBackgroundColour(i, j, wx.NullColour)
 
         self._restrictMolecularADPCells()
+        self._refreshMolecularAtomColumns()
 
         if self.structure and self.structure.hasCartesianCoordinates():
             for key in self.lLatticeTextCtrls:
@@ -527,10 +553,6 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
                 self.structure.pdffit["stepcut"] = value
             elif id == self.textCtrlSpdiameter.GetId():
                 self.structure.pdffit["spdiameter"] = value
-            elif id == self.textCtrlUintra.GetId():
-                self.structure.setvar("uintra", value)
-            elif id == self.textCtrlUinter.GetId():
-                self.structure.setvar("uinter", value)
 
             return value
 
@@ -546,6 +568,9 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         """
         if not self.mainFrame or self.structure is None:
             return
+
+        if self._isMolecularAtomColumn(j):
+            return self._applyMolecularAtomCellChange(i, j, value)
 
         # The element name
         if j == 0:
@@ -587,6 +612,60 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
 
         except ValueError:
             return
+
+    def _isMolecularAtomColumn(self, col):
+        """Return True for molecular atom table columns."""
+        return bool(
+            self.structure
+            and self.structure.hasMolecularMode()
+            and col in (self.MOLECULE_COL, self.UINTRA_COL, self.UINTER_COL)
+        )
+
+    def _applyMolecularAtomCellChange(self, row, col, value):
+        """Update molecular atom membership or shared molecular U values."""
+        if col == self.MOLECULE_COL:
+            return self._applyMoleculeMembershipChange(row, value)
+
+        varname = self._molecularUVarName(col)
+        if row not in set(self.structure.getMoleculeAtomIndices()):
+            return ""
+        try:
+            value = float(value)
+        except ValueError:
+            return None
+        self.structure.setvar(varname, value)
+        self.mainFrame.needsSave()
+        wx.CallAfter(self.refresh)
+        return phasepanelutils.float2str(value)
+
+    def _applyMoleculeMembershipChange(self, row, value):
+        """Update the molecule atom selection from one checkbox edit."""
+        selected = set(self.structure.getMoleculeAtomIndices())
+        if self._cellValueAsBool(value):
+            selected.add(row)
+        else:
+            selected.discard(row)
+        if not selected:
+            return None
+        selection = self._moleculeSelectionString(selected)
+        try:
+            self.structure.setMoleculeAtoms(selection)
+        except Exception:
+            return None
+        self.mainFrame.needsSave()
+        wx.CallAfter(self.refresh)
+        return "1" if row in selected else ""
+
+    def _cellValueAsBool(self, value):
+        """Interpret wx grid checkbox values."""
+        return str(value).lower() in ("1", "true", "yes", "on")
+
+    def _moleculeSelectionString(self, indices):
+        """Convert zero-based row indices to a FitStructure atom selection."""
+        indices = sorted(indices)
+        if len(indices) == len(self.structure):
+            return "all"
+        return ",".join(str(i + 1) for i in indices)
 
     # ########################################################################
     # Event Handlers

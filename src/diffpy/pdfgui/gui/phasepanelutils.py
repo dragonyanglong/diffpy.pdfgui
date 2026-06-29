@@ -24,6 +24,22 @@ clipcells = []
 # String describing what atoms should be selected.
 selected_atoms = ""
 
+ATOM_GRID_LABELS = [
+    "elem",
+    "x",
+    "y",
+    "z",
+    "u11",
+    "u22",
+    "u33",
+    "u12",
+    "u13",
+    "u23",
+    "occ",
+]
+
+MOLECULAR_ATOM_GRID_LABELS = ATOM_GRID_LABELS + ["molecule", "Uintra", "Uinter"]
+
 
 def float2str(x):
     """Compact string representation of float."""
@@ -31,6 +47,27 @@ def float2str(x):
     if s.find(".") == -1 and s.find("e") == -1:
         s = s + ".0"
     return s
+
+
+def atomGridLabels(panel):
+    """Return atom grid labels for the current panel structure."""
+    if panel.structure is not None and panel.structure.hasMolecularMode():
+        return MOLECULAR_ATOM_GRID_LABELS
+    return ATOM_GRID_LABELS
+
+
+def configureAtomGridColumns(panel):
+    """Adjust atom grid column count and labels for the current structure."""
+    labels = atomGridLabels(panel)
+    grid = panel.gridAtoms
+    ncols = grid.GetNumberCols()
+    if ncols < len(labels):
+        grid.AppendCols(len(labels) - ncols)
+    elif ncols > len(labels):
+        grid.DeleteCols(pos=len(labels), numCols=ncols - len(labels))
+    for col, label in enumerate(labels):
+        grid.SetColLabelValue(col, label)
+    return labels
 
 
 def refreshTextCtrls(panel):
@@ -100,17 +137,7 @@ def refreshGrid(panel):
         panel.gridAtoms.BeginBatch()
 
         # set column labels
-        panel.gridAtoms.SetColLabelValue(0, "elem")
-        panel.gridAtoms.SetColLabelValue(1, "x")
-        panel.gridAtoms.SetColLabelValue(2, "y")
-        panel.gridAtoms.SetColLabelValue(3, "z")
-        panel.gridAtoms.SetColLabelValue(4, "u11")
-        panel.gridAtoms.SetColLabelValue(5, "u22")
-        panel.gridAtoms.SetColLabelValue(6, "u33")
-        panel.gridAtoms.SetColLabelValue(7, "u12")
-        panel.gridAtoms.SetColLabelValue(8, "u13")
-        panel.gridAtoms.SetColLabelValue(9, "u23")
-        panel.gridAtoms.SetColLabelValue(10, "occ")
+        configureAtomGridColumns(panel)
 
         # make sure grid has correct number of rows and blank it
         natoms = len(panel.structure)
@@ -132,6 +159,8 @@ def refreshGrid(panel):
             panel.gridAtoms.SetCellValue(i, 8, float2str(atom.U[0, 2]))  # U(1,3)
             panel.gridAtoms.SetCellValue(i, 9, float2str(atom.U[1, 2]))  # U(2,3)
             panel.gridAtoms.SetCellValue(i, 10, float2str(atom.occupancy))  # occupancy
+        if hasattr(panel, "_refreshMolecularAtomColumns"):
+            panel._refreshMolecularAtomColumns()
 
     panel.gridAtoms.AutosizeLabels()
     panel.gridAtoms.AutoSizeColumns()
