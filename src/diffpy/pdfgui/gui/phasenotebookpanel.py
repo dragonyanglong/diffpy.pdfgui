@@ -59,6 +59,7 @@ class PhaseNotebookPanel(wx.Panel, PDFPanel):
 
     def __do_layout(self):
         sizer_1 = wx.BoxSizer(wx.HORIZONTAL)
+        self.notebook_phase_pane_Molecular.Hide()
         self.notebook_phase.AddPage(self.notebook_phase_pane_Configure, "Configure")
         self.notebook_phase.AddPage(self.notebook_phase_pane_Constraints, "Constraints")
         self.notebook_phase.AddPage(self.notebook_phase_pane_Results, "Results")
@@ -74,6 +75,7 @@ class PhaseNotebookPanel(wx.Panel, PDFPanel):
         if show == self._molecularPageShown:
             return
         if show:
+            self.notebook_phase_pane_Molecular.Show()
             self.notebook_phase.InsertPage(2, self.notebook_phase_pane_Molecular, "Molecular")
             self._molecularPageShown = True
             return
@@ -83,6 +85,7 @@ class PhaseNotebookPanel(wx.Panel, PDFPanel):
                 self.notebook_phase.SetSelection(0)
                 self.focusedId = 0
             self.notebook_phase.RemovePage(molecular_index)
+        self.notebook_phase_pane_Molecular.Hide()
         self._molecularPageShown = False
         if self.focusedId >= self.notebook_phase.GetPageCount():
             self.focusedId = self.notebook_phase.GetSelection()

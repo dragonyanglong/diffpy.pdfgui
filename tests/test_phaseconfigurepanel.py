@@ -131,9 +131,11 @@ class TestPhaseConfigurePanel(GUITestCase):
 
     def test_regular_phase_hides_molecular_tab(self):
         "check ordinary phases keep the legacy three-tab layout"
-        nb = self.frame.rightPanel.notebook_phase
+        phasepanel = self.frame.rightPanel
+        nb = phasepanel.notebook_phase
         labels = [nb.GetPageText(i) for i in range(nb.GetPageCount())]
         self.assertEqual(["Configure", "Constraints", "Results"], labels)
+        self.assertFalse(phasepanel.notebook_phase_pane_Molecular.IsShown())
         return
 
     def test_molecular_phase_shows_molecular_tab(self):
@@ -147,9 +149,11 @@ class TestPhaseConfigurePanel(GUITestCase):
         tree.UnselectAll()
         self.frame.makeTreeSelection(phase)
 
-        nb = self.frame.rightPanel.notebook_phase
+        phasepanel = self.frame.rightPanel
+        nb = phasepanel.notebook_phase
         labels = [nb.GetPageText(i) for i in range(nb.GetPageCount())]
         self.assertEqual(["Configure", "Constraints", "Molecular", "Results"], labels)
+        self.assertNotEqual(wx.NOT_FOUND, nb.FindPage(phasepanel.notebook_phase_pane_Molecular))
         return
 
     def test_molecular_mode_marks_selected_atom_adps_read_only(self):
