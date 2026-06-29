@@ -73,6 +73,24 @@ class TestMainFrame(GUITestCase):
         self.assertTrue(items[2].IsSeparator())
         return
 
+    def test_disableSharedMenuItems_allows_popup_without_molecular_phase(self):
+        "check shared menu handling works for older popup menu layouts"
+        menu = wx.Menu()
+        menu.Append(self.frame.newFitId, "New Fit")
+        menu.Append(self.frame.newPhaseId, "Insert Phase")
+        menu.Append(self.frame.newDataId, "Insert Data Set")
+        menu.Append(self.frame.newCalcId, "Insert Calculation")
+        menu.Append(self.frame.deleteId, "Delete")
+        menu.Append(self.frame.copyId, "Copy")
+        menu.Append(self.frame.pasteId, "Paste")
+        menu.Append(self.frame.pasteLinkId, "Paste Linked Fit")
+
+        self.frame.disableSharedMenuItems(menu)
+
+        self.assertIsNone(menu.FindItemById(self.frame.newMolecularPhaseId))
+        menu.Destroy()
+        return
+
     def test_updateFittingOutput(self):
         "check MainFrame._updateFittingOutput method"
         class FittingOutput(object):

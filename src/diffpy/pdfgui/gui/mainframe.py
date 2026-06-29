@@ -1563,7 +1563,7 @@ class MainFrame(wx.Frame):
         # the logic below to disable them.
         menu.Enable(self.newFitId, True)
         menu.Enable(self.newPhaseId, True)
-        menu.Enable(self.newMolecularPhaseId, True)
+        self._enableMenuItemIfPresent(menu, self.newMolecularPhaseId, True)
         menu.Enable(self.newDataId, True)
         menu.Enable(self.newCalcId, True)
         menu.Enable(self.deleteId, True)
@@ -1631,7 +1631,7 @@ class MainFrame(wx.Frame):
             menu.Enable(self.pasteLinkId, False)
             menu.Enable(self.newDataId, False)
             menu.Enable(self.newPhaseId, False)
-            menu.Enable(self.newMolecularPhaseId, False)
+            self._enableMenuItemIfPresent(menu, self.newMolecularPhaseId, False)
             menu.Enable(self.newCalcId, False)
         # Disallow paste of fit if no items selected
         elif not selections:
@@ -1639,12 +1639,18 @@ class MainFrame(wx.Frame):
             menu.Enable(self.deleteId, False)
             menu.Enable(self.newDataId, False)
             menu.Enable(self.newPhaseId, False)
-            menu.Enable(self.newMolecularPhaseId, False)
+            self._enableMenuItemIfPresent(menu, self.newMolecularPhaseId, False)
             menu.Enable(self.newCalcId, False)
             if clipbranchtype != "fit":
                 menu.Enable(self.pasteId, False)
                 menu.Enable(self.pasteLinkId, False)
 
+        return
+
+    def _enableMenuItemIfPresent(self, menu, itemid, enabled):
+        """Enable menu item only when present in this menu object."""
+        if menu.FindItemById(itemid) is not None:
+            menu.Enable(itemid, enabled)
         return
 
     def disableMainMenuItems(self):
