@@ -80,7 +80,7 @@ class FitTree(wx.TreeCtrl):
         datasetbmp = wx.Bitmap(iconpath("datasetitem.png"))
         phasebmp = wx.Bitmap(iconpath("phaseitem.png"))
         fitbmp = wx.Bitmap(iconpath("fititem.png"))
-        molecularfitbmp = wx.Bitmap(iconpath("molecularfititem.png"))
+        molecularfitbmp = wx.Bitmap(iconpath("molecularfit.png"))
         calcbmp = wx.Bitmap(iconpath("calculationitem.png"))
         isz = (16, 16)
         il = wx.ImageList(isz[0], isz[1])
