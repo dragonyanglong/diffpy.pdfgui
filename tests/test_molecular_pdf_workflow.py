@@ -108,6 +108,51 @@ def test_large_uinter_broadens_high_r_molecular_pdf_when_all_atoms_are_selected(
     assert broad_inter < 0.1 * narrow_inter
 
 
+def test_molecular_fit_matches_calculation_when_all_atoms_are_selected(tmp_path):
+    """Check fitting uses the same all-selection molecular PDF model as calculation."""
+    datafile_path = tmp_path / "C6H6_all_molecular.gr"
+    target_uintra = 0.0015
+    target_uinter = 0.018
+    control = PDFGuiControl()
+    calc_fit = control.newFitting("C6H6 all-selection calculation")
+    calc_structure = control.loadStructure(calc_fit, datafile("molecular/C6H6.cif"))
+    calc_structure.setMolecularMode(True)
+    calc_structure.setMoleculeAtoms("all")
+    calc_structure.setvar("uintra", target_uintra)
+    calc_structure.setvar("uinter", target_uinter)
+    calc = control.newCalculation(calc_fit, "C6H6 all-selection calculation")
+    _configure_pdf_settings(calc)
+    calc.setRGrid(0.5, 0.05, 12.0)
+    calc.calculate()
+    calc.write(str(datafile_path))
+
+    fit_control = PDFGuiControl()
+    fitting = fit_control.newFitting("C6H6 all-selection molecular fit")
+    structure = fit_control.loadStructure(fitting, datafile("molecular/C6H6.cif"))
+    dataset = fit_control.loadDataset(fitting, str(datafile_path))
+    structure.setMolecularMode(True)
+    structure.setMoleculeAtoms("all")
+    structure.setvar("uintra", 0.006)
+    structure.setvar("uinter", 0.045)
+    structure.constraints["uintra"] = Constraint("@1")
+    structure.constraints["uinter"] = Constraint("@2")
+    _configure_pdf_settings(dataset)
+    dataset.fitrmin = 0.8
+    dataset.fitrmax = 11.5
+
+    fitting.updateParameters()
+    fitting.parameters[1].setInitial(0.006)
+    fitting.parameters[2].setInitial(0.045)
+    fitting.getServer()
+    fitting.configure()
+
+    assert fitting.refine_step() is True
+
+    assert fitting.rw < 0.03
+    assert fitting.parameters[1].refined == pytest.approx(target_uintra, abs=2e-4)
+    assert fitting.parameters[2].refined == pytest.approx(target_uinter, abs=5e-4)
+
+
 def _calculate_c6h6_high_r_inter_amplitude(uinter):
     """Return high-r maximum absolute Ginter amplitude for C6H6."""
     control = PDFGuiControl()

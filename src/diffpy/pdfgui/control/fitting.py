@@ -551,8 +551,9 @@ class Fitting(Organizer):
 
     def _configureCMIMolecularPhase(self, didx, sidx, dataset, struc, contribution, phase_scale):
         """Build Gm + Gc - Gmprime generators for one molecular phase."""
+        selected_indices = struc.getMoleculeAtomIndices()
         molecule_intra, molecule_indices = self._moleculeStructure(struc, struc.getvar("uintra"))
-        crystal_inter = self._structureWithSelectedIsotropicU(struc, struc.getvar("uinter"), molecule_indices)
+        crystal_inter = self._structureWithSelectedIsotropicU(struc, struc.getvar("uinter"), selected_indices)
         molecule_inter, _ = self._moleculeStructure(struc, struc.getvar("uinter"))
         # Gm/Gmprime are isolated molecules; Gc is the periodic crystal term.
         specs = [
