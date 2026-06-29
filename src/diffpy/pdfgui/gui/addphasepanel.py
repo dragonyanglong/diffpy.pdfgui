@@ -240,11 +240,8 @@ class AddPhasePanel(wx.Panel, PDFPanel):
         if not self.molecular_mode:
             return
         panel = getattr(self.mainFrame, "rightPanel", None)
-        notebook = getattr(panel, "notebook_phase", None)
-        if notebook is not None:
-            notebook.SetSelection(2)
-            panel.focusedId = 2
-            panel.refresh()
+        if hasattr(panel, "selectMolecularPage"):
+            panel.selectMolecularPage()
         return
 
     def onCancel(self, event):  # wxGlade: AddPhasePanel.<event_handler>

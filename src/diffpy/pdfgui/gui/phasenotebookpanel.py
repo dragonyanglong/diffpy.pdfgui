@@ -40,6 +40,7 @@ class PhaseNotebookPanel(wx.Panel, PDFPanel):
         self.notebook_phase_pane_Constraints = PhaseConstraintsPanel(self.notebook_phase, -1)
         self.notebook_phase_pane_Molecular = PhaseMolecularPanel(self.notebook_phase, -1)
         self.notebook_phase_pane_Results = PhaseResultsPanel(self.notebook_phase, -1)
+        self._molecularPageShown = False
 
         self.__set_properties()
         self.__do_layout()
@@ -60,7 +61,6 @@ class PhaseNotebookPanel(wx.Panel, PDFPanel):
         sizer_1 = wx.BoxSizer(wx.HORIZONTAL)
         self.notebook_phase.AddPage(self.notebook_phase_pane_Configure, "Configure")
         self.notebook_phase.AddPage(self.notebook_phase_pane_Constraints, "Constraints")
-        self.notebook_phase.AddPage(self.notebook_phase_pane_Molecular, "Molecular")
         self.notebook_phase.AddPage(self.notebook_phase_pane_Results, "Results")
         sizer_1.Add(self.notebook_phase, 1, wx.EXPAND, 0)
         self.SetAutoLayout(True)
@@ -68,12 +68,46 @@ class PhaseNotebookPanel(wx.Panel, PDFPanel):
         sizer_1.Fit(self)
         sizer_1.SetSizeHints(self)
 
+    def _syncMolecularPage(self):
+        """Show the Molecular tab only for molecular phases."""
+        show = bool(self.configuration and self.configuration.hasMolecularMode())
+        if show == self._molecularPageShown:
+            return
+        if show:
+            self.notebook_phase.InsertPage(2, self.notebook_phase_pane_Molecular, "Molecular")
+            self._molecularPageShown = True
+            return
+        molecular_index = self.notebook_phase.FindPage(self.notebook_phase_pane_Molecular)
+        if molecular_index != wx.NOT_FOUND:
+            if self.notebook_phase.GetSelection() == molecular_index:
+                self.notebook_phase.SetSelection(0)
+                self.focusedId = 0
+            self.notebook_phase.RemovePage(molecular_index)
+        self._molecularPageShown = False
+        if self.focusedId >= self.notebook_phase.GetPageCount():
+            self.focusedId = self.notebook_phase.GetSelection()
+        return
+
+    def selectMolecularPage(self):
+        """Select the Molecular tab when it is available."""
+        self._syncMolecularPage()
+        molecular_index = self.notebook_phase.FindPage(self.notebook_phase_pane_Molecular)
+        if molecular_index == wx.NOT_FOUND:
+            return False
+        self.notebook_phase.SetSelection(molecular_index)
+        self.focusedId = molecular_index
+        self.refresh()
+        return True
+
     def refresh(self):
         """Refreshes the currently shown panel."""
         if self.mainFrame.quitting:
             return
         if self.focusedId == -1:
             return
+        self._syncMolecularPage()
+        if self.focusedId >= self.notebook_phase.GetPageCount():
+            self.focusedId = self.notebook_phase.GetSelection()
 
         panel = self.notebook_phase.GetPage(self.focusedId)
 
@@ -90,6 +124,8 @@ class PhaseNotebookPanel(wx.Panel, PDFPanel):
     def onNotebookPageChanging(self, event):
         """Called during the page selection change."""
         # focusedId = event.GetOldSelection()
+        if self.focusedId >= self.notebook_phase.GetPageCount():
+            return
         panel = self.notebook_phase.GetPage(self.focusedId)
         panel._cache()
         return

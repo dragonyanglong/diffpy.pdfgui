@@ -48,6 +48,8 @@ class TestPhaseConfigurePanel(GUITestCase):
         return
 
     def setUp(self):
+        structure = self.frame.treeCtrlMain.GetControlData(self.original_phase)
+        structure.setMolecularMode(False)
         self.frame.treeCtrlMain.UnselectAll()
         self.frame.makeTreeSelection(self.original_phase)
         self.panel = self.frame.rightPanel.notebook_phase.GetPage(0)
@@ -67,7 +69,8 @@ class TestPhaseConfigurePanel(GUITestCase):
 
     def test_phase_numeric_textctrl_widths(self):
         "check phase notebook numeric text boxes use uniform width"
-        nb = self.frame.rightPanel.notebook_phase
+        phasepanel = self.frame.rightPanel
+        nb = phasepanel.notebook_phase
 
         panel = nb.GetPage(0)
         widths = {getattr(panel, name).GetMinSize().width for name in panel.lConstraintsMap}
@@ -77,12 +80,12 @@ class TestPhaseConfigurePanel(GUITestCase):
         widths = {getattr(panel, name).GetMinSize().width for name in panel._numericTextCtrls}
         self.assertEqual({panel.NUMERIC_TEXTCTRL_SIZE[0]}, widths)
 
-        panel = nb.GetPage(2)
+        panel = phasepanel.notebook_phase_pane_Molecular
         self.assertIsInstance(panel, PhaseMolecularPanel)
         widths = {getattr(panel, name).GetMinSize().width for name in panel._numericTextCtrls}
         self.assertEqual({panel.NUMERIC_TEXTCTRL_SIZE[0]}, widths)
 
-        panel = nb.GetPage(3)
+        panel = nb.GetPage(2)
         widths = {getattr(panel, name).GetMinSize().width for name in panel._numericTextCtrls}
         self.assertEqual({panel.NUMERIC_TEXTCTRL_SIZE[0]}, widths)
         return
@@ -126,6 +129,29 @@ class TestPhaseConfigurePanel(GUITestCase):
         self.assertFalse(hasattr(panel, "textCtrlMoleculeAtoms"))
         return
 
+    def test_regular_phase_hides_molecular_tab(self):
+        "check ordinary phases keep the legacy three-tab layout"
+        nb = self.frame.rightPanel.notebook_phase
+        labels = [nb.GetPageText(i) for i in range(nb.GetPageCount())]
+        self.assertEqual(["Configure", "Constraints", "Results"], labels)
+        return
+
+    def test_molecular_phase_shows_molecular_tab(self):
+        "check molecular phases expose the Molecular tab"
+        tree = self.frame.treeCtrlMain
+        fit = tree.AddFit("Molecular Tab Fit")
+        phase = tree.AddPhase(fit, "Ni.stru", filename=datafile("Ni.stru"))
+        structure = tree.GetControlData(phase)
+        structure.setMolecularMode(True)
+        structure.setMoleculeAtoms("all")
+        tree.UnselectAll()
+        self.frame.makeTreeSelection(phase)
+
+        nb = self.frame.rightPanel.notebook_phase
+        labels = [nb.GetPageText(i) for i in range(nb.GetPageCount())]
+        self.assertEqual(["Configure", "Constraints", "Molecular", "Results"], labels)
+        return
+
     def test_molecular_mode_marks_selected_atom_adps_read_only(self):
         "check Configure atom ADPs owned by molecular mode are read-only"
         tree = self.frame.treeCtrlMain
@@ -146,7 +172,7 @@ class TestPhaseConfigurePanel(GUITestCase):
 
     def test_molecular_panel_updates_phase(self):
         "check molecular PDF panel updates phase settings and constraints"
-        panel = self.frame.rightPanel.notebook_phase.GetPage(2)
+        panel = self.frame.rightPanel.notebook_phase_pane_Molecular
         assert isinstance(panel, PhaseMolecularPanel)
         panel.structure = self.panel.structure
         panel.constraints = self.panel.constraints
