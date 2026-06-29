@@ -237,7 +237,10 @@ class Calculation(PDFComponent):
             generator.setScatteringType("N")
         elif self.stype != "X":
             raise ControlValueError("Unknown scattering type %r" % self.stype)
-        generator.setQmax(self.qmax)
+        qmax = self.qmax
+        if qmax <= 0.0:
+            qmax = self.DEBYE_UNTRUNCATED_QMAX
+        generator.setQmax(qmax)
         generator.setQmin(self.qmin)
         generator.qdamp.value = self.qdamp
         generator.qbroad.value = self.qbroad

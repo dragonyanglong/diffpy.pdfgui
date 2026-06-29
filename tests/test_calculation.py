@@ -279,6 +279,24 @@ class TestCalculation(unittest.TestCase):
             self.assertAlmostEqual(observed, value, places=10)
         return
 
+    def test_molecular_calculation_qmax_zero_uses_untruncated_internal_qmax(self):
+        """Check qmax=0 works for molecular PDF calculations."""
+        control = PDFGuiControl()
+        fit = control.newFitting("fit")
+        struc = control.loadStructure(fit, "tests/testdata/Ni.stru")
+        struc.setMolecularMode(True)
+        struc.setMoleculeAtoms("1:2")
+        calc = control.newCalculation(fit, "calc_molecular_qmax_zero")
+        calc.qmax = 0.0
+        calc.setRGrid(1.0, 0.1, 5.0)
+
+        calc.calculate()
+
+        self.assertEqual(40, len(calc.Gcalc))
+        self.assertNotEqual([0.0] * 40, calc.Gcalc)
+        self.assertEqual(0.0, calc.qmax)
+        return
+
     def test_molecular_mode_does_not_mutate_structure_adps(self):
         """Check molecular ADPs are applied on temporary structure copies."""
         control = PDFGuiControl()
