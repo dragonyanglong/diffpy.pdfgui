@@ -461,13 +461,27 @@ class Fitting(Organizer):
         """Return a structure copy with all atoms set to isotropic ADP."""
         rv = struc.copy()
         for atom in rv:
-            atom.U[0, 0] = uiso
-            atom.U[1, 1] = uiso
-            atom.U[2, 2] = uiso
-            atom.U[0, 1] = atom.U[1, 0] = 0.0
-            atom.U[0, 2] = atom.U[2, 0] = 0.0
-            atom.U[1, 2] = atom.U[2, 1] = 0.0
+            self._setAtomIsotropicU(atom, uiso)
         return rv
+
+    def _structureWithSelectedIsotropicU(self, struc, uiso, indices):
+        """Return a structure copy with selected atoms set to isotropic ADP."""
+        selected = set(indices)
+        rv = struc.copy()
+        for idx, atom in enumerate(rv):
+            if idx in selected:
+                self._setAtomIsotropicU(atom, uiso)
+        return rv
+
+    def _setAtomIsotropicU(self, atom, uiso):
+        """Set one atom to isotropic ADP."""
+        atom.U[0, 0] = uiso
+        atom.U[1, 1] = uiso
+        atom.U[2, 2] = uiso
+        atom.U[0, 1] = atom.U[1, 0] = 0.0
+        atom.U[0, 2] = atom.U[2, 0] = 0.0
+        atom.U[1, 2] = atom.U[2, 1] = 0.0
+        return
 
     def _moleculeStructure(self, struc, uiso):
         """Return selected molecule atoms as an isolated structure copy."""
@@ -534,7 +548,7 @@ class Fitting(Organizer):
     def _configureCMIMolecularPhase(self, didx, sidx, dataset, struc, contribution, phase_scale):
         """Build Gm + Gc - Gmprime generators for one molecular phase."""
         molecule_intra, molecule_indices = self._moleculeStructure(struc, struc.getvar("uintra"))
-        crystal_inter = self._structureWithIsotropicU(struc, struc.getvar("uinter"))
+        crystal_inter = self._structureWithSelectedIsotropicU(struc, struc.getvar("uinter"), molecule_indices)
         molecule_inter, _ = self._moleculeStructure(struc, struc.getvar("uinter"))
         specs = [
             ("gm", "DPC", molecule_intra, molecule_indices),
@@ -1525,26 +1539,38 @@ class Fitting(Organizer):
             elif key_ref == 'uinter':
                 molecular_u_applied = self._constrainCMIMolecularU(target, var_name, roles=("gc", "gmp")) or molecular_u_applied
             elif key_ref == 'u11':
+                if self._isMolecularAtomADPConstraint(target, key_ref, key_arg):
+                    continue
                 atom = self._targetCMIAtom(target, atoms, key_arg)
                 if atom is not None:
                     self.cmirecipe.constrain(atom.U11, var_name)
             elif key_ref == 'u22':
+                if self._isMolecularAtomADPConstraint(target, key_ref, key_arg):
+                    continue
                 atom = self._targetCMIAtom(target, atoms, key_arg)
                 if atom is not None:
                     self.cmirecipe.constrain(atom.U22, var_name)
             elif key_ref == 'u33':
+                if self._isMolecularAtomADPConstraint(target, key_ref, key_arg):
+                    continue
                 atom = self._targetCMIAtom(target, atoms, key_arg)
                 if atom is not None:
                     self.cmirecipe.constrain(atom.U33, var_name)
             elif key_ref == 'u12':
+                if self._isMolecularAtomADPConstraint(target, key_ref, key_arg):
+                    continue
                 atom = self._targetCMIAtom(target, atoms, key_arg)
                 if atom is not None:
                     self.cmirecipe.constrain(atom.U12, var_name)
             elif key_ref == 'u13':
+                if self._isMolecularAtomADPConstraint(target, key_ref, key_arg):
+                    continue
                 atom = self._targetCMIAtom(target, atoms, key_arg)
                 if atom is not None:
                     self.cmirecipe.constrain(atom.U13, var_name)
             elif key_ref == 'u23':
+                if self._isMolecularAtomADPConstraint(target, key_ref, key_arg):
+                    continue
                 atom = self._targetCMIAtom(target, atoms, key_arg)
                 if atom is not None:
                     self.cmirecipe.constrain(atom.U23, var_name)
@@ -1572,6 +1598,15 @@ class Fitting(Organizer):
             raise ControlValueError("Unsupported CMI constraint variable %r" % key)
         return
 
+    def _isMolecularAtomADPConstraint(self, target, key_ref, key_arg):
+        """Return True when molecular Uintra/Uinter owns this atom ADP."""
+        if key_ref not in ("u11", "u22", "u33", "u12", "u13", "u23"):
+            return False
+        struc = target["structure"]
+        if not struc.hasMolecularMode() or key_arg is None:
+            return False
+        return key_arg - 1 in set(struc.getMoleculeAtomIndices())
+
     def _targetCMIAtom(self, target, atoms, key_arg):
         """Return generator atom matching a one-based original atom index."""
         atom_map = target.get("atom_map")
@@ -1587,7 +1622,13 @@ class Fitting(Organizer):
         if target.get("molecular_role") not in roles:
             return False
         atoms = target["generator"].phase.getScatterers()
-        for atom in atoms:
+        atom_indices = range(len(atoms))
+        if target.get("molecular_role") == "gc":
+            selected = set(target["structure"].getMoleculeAtomIndices())
+            atom_map = target.get("atom_map") or list(range(len(atoms)))
+            atom_indices = [idx for idx, original_idx in enumerate(atom_map) if original_idx in selected]
+        for idx in atom_indices:
+            atom = atoms[idx]
             self.cmirecipe.constrain(atom.U11, var_name)
             self.cmirecipe.constrain(atom.U22, var_name)
             self.cmirecipe.constrain(atom.U33, var_name)

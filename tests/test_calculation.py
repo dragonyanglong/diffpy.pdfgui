@@ -298,6 +298,23 @@ class TestCalculation(unittest.TestCase):
         self.assertEqual(original_u11, [atom.U[0, 0] for atom in struc])
         return
 
+    def test_molecular_crystal_component_only_changes_selected_atom_adps(self):
+        """Check Uinter applies only to molecule atoms in the crystal term."""
+        control = PDFGuiControl()
+        fit = control.newFitting("fit")
+        struc = control.loadStructure(fit, "tests/testdata/Ni.stru")
+        struc.setMolecularMode(True)
+        struc.setMoleculeAtoms("1:2")
+        calc = control.newCalculation(fit, "calc_molecular_selected_adps")
+
+        crystal = calc._structureWithSelectedIsotropicU(struc, 0.02, struc.getMoleculeAtomIndices())
+
+        self.assertEqual(0.02, crystal[0].U[0, 0])
+        self.assertEqual(0.02, crystal[1].U[1, 1])
+        self.assertEqual(struc[2].U[0, 0], crystal[2].U[0, 0])
+        self.assertEqual(struc[3].U[1, 1], crystal[3].U[1, 1])
+        return
+
     def test_sratio_rcut_supports_type_pair_selection(self):
         """Check PDFfit sharpness works with type partial PDFs."""
         control = PDFGuiControl()

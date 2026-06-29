@@ -36,7 +36,8 @@ class TestPhaseConfigurePanel(GUITestCase):
         tree = cls.frame.treeCtrlMain
         fits = tree.GetChildren(tree.root)
         phases = tree.GetPhases(fits[0])
-        cls.frame.makeTreeSelection(phases[0])
+        cls.original_phase = phases[0]
+        cls.frame.makeTreeSelection(cls.original_phase)
         return
 
     @classmethod
@@ -47,6 +48,8 @@ class TestPhaseConfigurePanel(GUITestCase):
         return
 
     def setUp(self):
+        self.frame.treeCtrlMain.UnselectAll()
+        self.frame.makeTreeSelection(self.original_phase)
         self.panel = self.frame.rightPanel.notebook_phase.GetPage(0)
         assert isinstance(self.panel, PhaseConfigurePanel)
         return
@@ -121,6 +124,24 @@ class TestPhaseConfigurePanel(GUITestCase):
         self.assertFalse(hasattr(panel, "textCtrlUintra"))
         self.assertFalse(hasattr(panel, "textCtrlUinter"))
         self.assertFalse(hasattr(panel, "textCtrlMoleculeAtoms"))
+        return
+
+    def test_molecular_mode_marks_selected_atom_adps_read_only(self):
+        "check Configure atom ADPs owned by molecular mode are read-only"
+        tree = self.frame.treeCtrlMain
+        fit = tree.AddFit("Molecular ADP Fit")
+        phase = tree.AddPhase(fit, "Ni.stru", filename=datafile("Ni.stru"))
+        tree.UnselectAll()
+        self.frame.makeTreeSelection(phase)
+        panel = self.frame.rightPanel.notebook_phase.GetPage(0)
+        panel.structure.setMolecularMode(True)
+        panel.structure.setMoleculeAtoms("1:2")
+
+        panel.refresh()
+
+        self.assertTrue(panel.gridAtoms.IsReadOnly(0, 4))
+        self.assertTrue(panel.gridAtoms.IsReadOnly(1, 9))
+        self.assertFalse(panel.gridAtoms.IsReadOnly(2, 4))
         return
 
     def test_molecular_panel_updates_phase(self):

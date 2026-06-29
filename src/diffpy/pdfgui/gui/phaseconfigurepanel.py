@@ -369,12 +369,29 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
                     self.gridAtoms.SetReadOnly(i, j, False)
                     self.gridAtoms.SetCellBackgroundColour(i, j, wx.NullColour)
 
+        self._restrictMolecularADPCells()
+
         if self.structure and self.structure.hasCartesianCoordinates():
             for key in self.lLatticeTextCtrls:
                 textCtrl = getattr(self, key)
                 textCtrl.SetEditable(False)
                 textCtrl.SetBackgroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_GRAYTEXT))
 
+        return
+
+    def _restrictMolecularADPCells(self):
+        """Mark molecule-atom ADPs as read-only in molecular PDF mode."""
+        if not self.structure or not self.structure.hasMolecularMode():
+            return
+        molecule_rows = set(self.structure.getMoleculeAtomIndices())
+        for row in molecule_rows:
+            if not 0 <= row < self.gridAtoms.GetNumberRows():
+                continue
+            for col in range(4, 10):
+                self.gridAtoms.SetReadOnly(row, col, True)
+                self.gridAtoms.SetCellBackgroundColour(
+                    row, col, wx.SystemSettings.GetColour(wx.SYS_COLOUR_GRAYTEXT)
+                )
         return
 
     def applyTextCtrlChange(self, id, value):

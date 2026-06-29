@@ -364,12 +364,33 @@ class PhaseConstraintsPanel(wx.Panel, PDFPanel):
             if barevar not in bareAtomVarColumn:
                 continue
 
+        self._restrictMolecularADPCells()
+
         self.gridAtoms.AutosizeLabels()
         self.gridAtoms.AutoSizeColumns()
         self.gridAtoms.EndBatch()
 
         self.gridAtoms.AdjustScrollbars()
         self.gridAtoms.ForceRefresh()
+        return
+
+    def _restrictMolecularADPCells(self):
+        """Mark molecule-atom ADP constraints as inactive in molecular PDF mode."""
+        for row in range(self.gridAtoms.GetNumberRows()):
+            for col in range(1, self.gridAtoms.GetNumberCols()):
+                self.gridAtoms.SetReadOnly(row, col, False)
+                self.gridAtoms.SetCellBackgroundColour(row, col, wx.NullColour)
+        if not self.structure or not self.structure.hasMolecularMode():
+            return
+        molecule_rows = set(self.structure.getMoleculeAtomIndices())
+        for row in molecule_rows:
+            if not 0 <= row < self.gridAtoms.GetNumberRows():
+                continue
+            for col in range(4, 10):
+                self.gridAtoms.SetReadOnly(row, col, True)
+                self.gridAtoms.SetCellBackgroundColour(
+                    row, col, wx.SystemSettings.GetColour(wx.SYS_COLOUR_GRAYTEXT)
+                )
         return
 
     def refreshTextCtrls(self):

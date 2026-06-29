@@ -204,13 +204,27 @@ class Calculation(PDFComponent):
         """Return a structure copy with all atoms set to isotropic ADP."""
         rv = struc.copy()
         for atom in rv:
-            atom.U[0, 0] = uiso
-            atom.U[1, 1] = uiso
-            atom.U[2, 2] = uiso
-            atom.U[0, 1] = atom.U[1, 0] = 0.0
-            atom.U[0, 2] = atom.U[2, 0] = 0.0
-            atom.U[1, 2] = atom.U[2, 1] = 0.0
+            self._setAtomIsotropicU(atom, uiso)
         return rv
+
+    def _structureWithSelectedIsotropicU(self, struc, uiso, indices):
+        """Return a structure copy with selected atoms set to isotropic ADP."""
+        selected = set(indices)
+        rv = struc.copy()
+        for idx, atom in enumerate(rv):
+            if idx in selected:
+                self._setAtomIsotropicU(atom, uiso)
+        return rv
+
+    def _setAtomIsotropicU(self, atom, uiso):
+        """Set one atom to isotropic ADP."""
+        atom.U[0, 0] = uiso
+        atom.U[1, 1] = uiso
+        atom.U[2, 2] = uiso
+        atom.U[0, 1] = atom.U[1, 0] = 0.0
+        atom.U[0, 2] = atom.U[2, 0] = 0.0
+        atom.U[1, 2] = atom.U[2, 1] = 0.0
+        return
 
     def _moleculeStructure(self, struc, uiso):
         """Return selected molecule atoms as an isolated structure copy."""
@@ -227,8 +241,9 @@ class Calculation(PDFComponent):
         gc_calc = self._configurePhaseCalculator(pc.copy(), struc, apply_pair_selection=False)
         gmp_calc = self._configurePhaseCalculator(self._newDebyeCalculator(), struc, apply_pair_selection=False)
 
+        molecule_indices = struc.getMoleculeAtomIndices()
         molecule_intra = self._moleculeStructure(struc, uintra)
-        crystal_inter = self._structureWithIsotropicU(struc, uinter)
+        crystal_inter = self._structureWithSelectedIsotropicU(struc, uinter, molecule_indices)
         molecule_inter = self._moleculeStructure(struc, uinter)
 
         r_gm, g_gm = gm_calc(nometa(molecule_intra))

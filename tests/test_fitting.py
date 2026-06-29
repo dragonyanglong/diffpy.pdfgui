@@ -409,10 +409,37 @@ def test_molecular_u_constraints_map_to_cmi_generators():
     assert all(atom.U11.value == pytest.approx(0.003) for atom in gm_atoms)
     assert all(atom.U22.value == pytest.approx(0.003) for atom in gm_atoms)
     assert all(atom.U33.value == pytest.approx(0.003) for atom in gm_atoms)
-    assert all(atom.U11.value == pytest.approx(0.03) for atom in gc_atoms)
-    assert all(atom.U22.value == pytest.approx(0.03) for atom in gc_atoms)
-    assert all(atom.U33.value == pytest.approx(0.03) for atom in gc_atoms)
+    assert all(atom.U11.value == pytest.approx(0.03) for atom in gc_atoms[:2])
+    assert all(atom.U22.value == pytest.approx(0.03) for atom in gc_atoms[:2])
+    assert all(atom.U33.value == pytest.approx(0.03) for atom in gc_atoms[:2])
+    assert all(atom.U11.value == pytest.approx(structure[idx + 2].U[0, 0]) for idx, atom in enumerate(gc_atoms[2:]))
+    assert all(atom.U22.value == pytest.approx(structure[idx + 2].U[1, 1]) for idx, atom in enumerate(gc_atoms[2:]))
+    assert all(atom.U33.value == pytest.approx(structure[idx + 2].U[2, 2]) for idx, atom in enumerate(gc_atoms[2:]))
     assert all(atom.U11.value == pytest.approx(0.03) for atom in gmp_atoms)
+
+
+def test_molecular_mode_skips_selected_atom_adp_constraints():
+    _, fitting, structure, _ = make_ni_fit("cmi-fit-molecular-adp-skip")
+    structure.setMolecularMode(True)
+    structure.setMoleculeAtoms("1:2")
+    structure.constraints["u11(1)"] = Constraint("@1")
+    structure.constraints["u11(3)"] = Constraint("@2")
+    structure.constraints["u12(2)"] = Constraint("@3")
+    structure.constraints["uintra"] = Constraint("@4")
+    structure.constraints["uinter"] = Constraint("@5")
+
+    configure_with_parameter_values(fitting, {1: 0.011, 2: 0.022, 3: 0.033, 4: 0.004, 5: 0.04})
+
+    by_role = {context["molecular_role"]: context["generator"] for context in fitting._cmicontexts[0]["generators"]}
+    gm_atoms = by_role["gm"].phase.getScatterers()
+    gc_atoms = by_role["gc"].phase.getScatterers()
+    gmp_atoms = by_role["gmp"].phase.getScatterers()
+    assert gm_atoms[0].U11.value == pytest.approx(0.004)
+    assert gm_atoms[1].U12.value == pytest.approx(0.0)
+    assert gc_atoms[0].U11.value == pytest.approx(0.04)
+    assert gc_atoms[1].U12.value == pytest.approx(0.0)
+    assert gc_atoms[2].U11.value == pytest.approx(0.022)
+    assert gmp_atoms[0].U11.value == pytest.approx(0.04)
 
 
 def test_molecular_results_summary_reports_settings():
