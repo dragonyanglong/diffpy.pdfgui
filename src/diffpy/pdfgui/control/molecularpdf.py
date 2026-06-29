@@ -17,6 +17,26 @@ import copy
 import numpy
 
 
+DEFAULT_BOND_TOLERANCE = 0.45
+DEFAULT_COVALENT_RADIUS = 0.77
+
+
+_COVALENT_RADII = {
+    "H": 0.31,
+    "B": 0.84,
+    "C": 0.76,
+    "N": 0.71,
+    "O": 0.66,
+    "F": 0.57,
+    "Si": 1.11,
+    "P": 1.07,
+    "S": 1.05,
+    "Cl": 1.02,
+    "Br": 1.20,
+    "I": 1.39,
+}
+
+
 def setAtomIsotropicU(atom, uiso):
     """Set one atom to isotropic ADP."""
     atom.U[0, 0] = uiso
@@ -56,6 +76,41 @@ def moleculeStructure(struc, uiso):
     return rv, indices
 
 
+def findMoleculeComponents(struc, tolerance=DEFAULT_BOND_TOLERANCE):
+    """Return molecule-like connected atom components in a periodic structure.
+
+    Bonds are inferred from covalent radii plus ``tolerance`` using
+    minimum-image distances. Returned atom indices are zero based.
+    """
+    graph = _molecularBondGraph(struc, tolerance)
+    components = []
+    seen = set()
+    for idx in range(len(struc)):
+        if idx in seen:
+            continue
+        component = _connectedComponent(graph, idx)
+        seen.update(component)
+        components.append(sorted(component))
+    components.sort(key=lambda c: c[0])
+    return components
+
+
+def extractMolecule(struc, seed_index=0, tolerance=DEFAULT_BOND_TOLERANCE):
+    """Extract one bonded molecule from a periodic structure.
+
+    ``seed_index`` is zero based. The return value is ``(molecule, indices)``,
+    where ``molecule`` is a structure copy containing only the detected
+    molecule atoms and ``indices`` are the original zero-based atom indices.
+    """
+    if seed_index < 0 or seed_index >= len(struc):
+        raise ValueError("seed_index %i is outside the structure" % seed_index)
+    graph = _molecularBondGraph(struc, tolerance)
+    component = sorted(_connectedComponent(graph, seed_index))
+    molecule = struc.copy()
+    molecule[:] = _unwrappedComponentAtoms(struc, component, graph, seed_index)
+    return molecule, component
+
+
 def _unwrapSelectedAtoms(atoms):
     """Move selected fractional coordinates to the nearest image cluster."""
     if not atoms:
@@ -65,3 +120,64 @@ def _unwrapSelectedAtoms(atoms):
         xyz = numpy.array(atom.xyz, dtype=float)
         atom.xyz = reference + (xyz - reference) - numpy.round(xyz - reference)
     return
+
+
+def _molecularBondGraph(struc, tolerance):
+    """Return adjacency sets for covalent bonds in a periodic structure."""
+    tolerance = float(tolerance)
+    radii = [_covalentRadius(atom.element) for atom in struc]
+    xyz = [numpy.array(atom.xyz, dtype=float) for atom in struc]
+    graph = [set() for _ in range(len(struc))]
+    for i in range(len(struc)):
+        for j in range(i + 1, len(struc)):
+            cutoff = radii[i] + radii[j] + tolerance
+            delta = xyz[j] - xyz[i]
+            delta = delta - numpy.round(delta)
+            distance = numpy.linalg.norm(struc.lattice.cartesian(delta))
+            if 0.0 < distance <= cutoff:
+                graph[i].add(j)
+                graph[j].add(i)
+    return graph
+
+
+def _connectedComponent(graph, seed_index):
+    """Return atom indices connected to ``seed_index``."""
+    component = set()
+    stack = [seed_index]
+    while stack:
+        idx = stack.pop()
+        if idx in component:
+            continue
+        component.add(idx)
+        stack.extend(sorted(graph[idx] - component, reverse=True))
+    return component
+
+
+def _unwrappedComponentAtoms(struc, component, graph, seed_index):
+    """Return deep-copied component atoms with continuous coordinates."""
+    component = set(component)
+    fractional = [numpy.array(atom.xyz, dtype=float) for atom in struc]
+    unwrapped = {seed_index: fractional[seed_index]}
+    stack = [seed_index]
+    while stack:
+        idx = stack.pop()
+        for neighbor in sorted(graph[idx] & component):
+            if neighbor in unwrapped:
+                continue
+            delta = fractional[neighbor] - fractional[idx]
+            delta = delta - numpy.round(delta)
+            unwrapped[neighbor] = unwrapped[idx] + delta
+            stack.append(neighbor)
+    atoms = []
+    for idx in sorted(component):
+        atom = copy.deepcopy(struc[idx])
+        atom.xyz = unwrapped[idx]
+        atoms.append(atom)
+    return atoms
+
+
+def _covalentRadius(element):
+    """Return a covalent radius in Angstrom for an element symbol."""
+    element = element.strip()
+    element = element[0].upper() + element[1:].lower()
+    return _COVALENT_RADII.get(element, DEFAULT_COVALENT_RADIUS)

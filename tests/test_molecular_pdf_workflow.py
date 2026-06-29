@@ -12,10 +12,14 @@
 ##############################################################################
 """End-to-end tests for molecular PDF calculation and refinement."""
 
+from collections import Counter
+
+import numpy
 import pytest
 from testutils import datafile
 
 from diffpy.pdfgui.control.constraint import Constraint
+from diffpy.pdfgui.control.molecularpdf import extractMolecule, findMoleculeComponents
 from diffpy.pdfgui.control.pdfguicontrol import PDFGuiControl
 
 
@@ -60,6 +64,39 @@ def _configure_pdf_settings(obj):
     obj.qdamp = 0.02
     obj.qbroad = 0.0
     return
+
+
+def test_extract_molecule_detects_one_benzene_from_c6h6_crystal():
+    """Check automatic molecule extraction returns one complete benzene."""
+    control = PDFGuiControl()
+    fit = control.newFitting("C6H6 molecule extraction")
+    structure = control.loadStructure(fit, datafile("molecular/C6H6.cif"))
+
+    components = findMoleculeComponents(structure)
+    molecule, indices = extractMolecule(structure)
+
+    assert len(components) == 4
+    assert [len(component) for component in components] == [12, 12, 12, 12]
+    assert indices == components[0]
+    assert len(molecule) == 12
+    assert Counter(atom.element for atom in molecule) == {"C": 6, "H": 6}
+    assert _bond_count(molecule, "C", "C", 1.20, 1.55) == 6
+    assert _bond_count(molecule, "C", "H", 0.90, 1.20) == 6
+
+
+def _bond_count(struc, element1, element2, dmin, dmax):
+    """Return pair count for atom elements within a distance window."""
+    count = 0
+    for idx1, atom1 in enumerate(struc[:-1]):
+        for atom2 in struc[idx1 + 1 :]:
+            elements = {atom1.element, atom2.element}
+            if elements != {element1, element2}:
+                continue
+            delta = numpy.array(atom2.xyz) - numpy.array(atom1.xyz)
+            distance = numpy.linalg.norm(struc.lattice.cartesian(delta))
+            if dmin <= distance <= dmax:
+                count += 1
+    return count
 
 
 @pytest.mark.parametrize("case", MOLECULAR_CASES, ids=[case["name"] for case in MOLECULAR_CASES])
