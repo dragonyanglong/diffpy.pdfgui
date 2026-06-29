@@ -15,17 +15,25 @@
 """Class Calculation for performing PDF simulation from model
 structure."""
 
-import copy
 import math
 import pickle
 
+import numpy
+
 from diffpy.pdfgui.control.controlerrors import ControlConfigError, ControlKeyError, ControlValueError
+from diffpy.pdfgui.control.molecularpdf import (
+    moleculeStructure,
+    setAtomIsotropicU,
+    structureWithIsotropicU,
+    structureWithSelectedIsotropicU,
+)
 from diffpy.pdfgui.control.pdfcomponent import PDFComponent
 from diffpy.pdfgui.control.pdffitsharp import apply_pdffit_sharpness
 from diffpy.pdfgui.utils import safeCPickleDumps
 
 from diffpy.srreal.pdfcalculator import PDFCalculator, DebyePDFCalculator
 from diffpy.srreal.structureadapter import nometa
+from diffpy.srfit.pdf import DebyePDFGenerator, PDFGenerator
 
 
 class Calculation(PDFComponent):
@@ -202,53 +210,78 @@ class Calculation(PDFComponent):
 
     def _structureWithIsotropicU(self, struc, uiso):
         """Return a structure copy with all atoms set to isotropic ADP."""
-        rv = struc.copy()
-        for atom in rv:
-            self._setAtomIsotropicU(atom, uiso)
-        return rv
+        return structureWithIsotropicU(struc, uiso)
 
     def _structureWithSelectedIsotropicU(self, struc, uiso, indices):
         """Return a structure copy with selected atoms set to isotropic ADP."""
-        selected = set(indices)
-        rv = struc.copy()
-        for idx, atom in enumerate(rv):
-            if idx in selected:
-                self._setAtomIsotropicU(atom, uiso)
-        return rv
+        return structureWithSelectedIsotropicU(struc, uiso, indices)
 
     def _setAtomIsotropicU(self, atom, uiso):
         """Set one atom to isotropic ADP."""
-        atom.U[0, 0] = uiso
-        atom.U[1, 1] = uiso
-        atom.U[2, 2] = uiso
-        atom.U[0, 1] = atom.U[1, 0] = 0.0
-        atom.U[0, 2] = atom.U[2, 0] = 0.0
-        atom.U[1, 2] = atom.U[2, 1] = 0.0
+        setAtomIsotropicU(atom, uiso)
         return
 
     def _moleculeStructure(self, struc, uiso):
         """Return selected molecule atoms as an isolated structure copy."""
-        rv = self._structureWithIsotropicU(struc, uiso)
-        indices = set(struc.getMoleculeAtomIndices())
-        rv[:] = [copy.deepcopy(atom) for idx, atom in enumerate(rv) if idx in indices]
-        return rv
+        return moleculeStructure(struc, uiso)[0]
+
+    def _newCMIPDFGenerator(self, name, pctype):
+        """Create and configure a srfit PDF generator for molecular calculation."""
+        if pctype == "PC":
+            generator = PDFGenerator(name)
+        elif pctype == "DPC":
+            generator = DebyePDFGenerator(name)
+        else:
+            raise ControlValueError("Unknown PDF calculator type %r" % pctype)
+        if self.stype == "N":
+            generator.setScatteringType("N")
+        elif self.stype != "X":
+            raise ControlValueError("Unknown scattering type %r" % self.stype)
+        generator.setQmax(self.qmax)
+        generator.setQmin(self.qmin)
+        generator.qdamp.value = self.qdamp
+        generator.qbroad.value = self.qbroad
+        generator.scale.value = self.dscale
+        return generator
+
+    def _configureCMIPhaseGenerator(self, generator, struc):
+        """Apply phase-specific PDFgui options to a molecular generator."""
+        generator.delta1.value = struc.getvar("delta1")
+        generator.delta2.value = struc.getvar("delta2")
+        calculator = generator._calc
+        if struc.getvar("spdiameter"):
+            calculator.addEnvelope("sphericalshape")
+            calculator.spdiameter = struc.getvar("spdiameter")
+        if struc.getvar("stepcut"):
+            calculator.addEnvelope("stepcut")
+            calculator.stepcut = struc.getvar("stepcut")
+        apply_pdffit_sharpness(calculator, struc)
+        return
 
     def _calculateMolecularPhase(self, pc, struc):
         """Calculate one molecular PDF phase using Gm + Gc - Gmprime."""
         uintra = struc.getvar("uintra")
         uinter = struc.getvar("uinter")
-        gm_calc = self._configurePhaseCalculator(self._newDebyeCalculator(), struc, apply_pair_selection=False)
-        gc_calc = self._configurePhaseCalculator(pc.copy(), struc, apply_pair_selection=False)
-        gmp_calc = self._configurePhaseCalculator(self._newDebyeCalculator(), struc, apply_pair_selection=False)
-
         molecule_indices = struc.getMoleculeAtomIndices()
         molecule_intra = self._moleculeStructure(struc, uintra)
         crystal_inter = self._structureWithSelectedIsotropicU(struc, uinter, molecule_indices)
         molecule_inter = self._moleculeStructure(struc, uinter)
 
-        r_gm, g_gm = gm_calc(nometa(molecule_intra))
-        r_gc, g_gc = gc_calc(nometa(crystal_inter))
-        r_gmp, g_gmp = gmp_calc(nometa(molecule_inter))
+        r_gc = numpy.arange(self.rmin, self.rmax, self.rstep)
+        gm_calc = self._newCMIPDFGenerator("gm", "DPC")
+        gc_calc = self._newCMIPDFGenerator("gc", self.pctype)
+        gmp_calc = self._newCMIPDFGenerator("gmp", "DPC")
+        for generator, phase in (
+            (gm_calc, molecule_intra),
+            (gc_calc, crystal_inter),
+            (gmp_calc, molecule_inter),
+        ):
+            generator.setStructure(phase)
+            self._configureCMIPhaseGenerator(generator, struc)
+
+        g_gm = gm_calc(r_gc)
+        g_gc = gc_calc(r_gc)
+        g_gmp = gmp_calc(r_gc)
         g_total = g_gm + g_gc - g_gmp
         self.molecular_components[struc.name] = {
             "r": r_gc.tolist(),

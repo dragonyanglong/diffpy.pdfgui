@@ -22,6 +22,12 @@ import time
 import copy
 
 from diffpy.pdfgui.control.controlerrors import ControlError, ControlStatusError, ControlValueError
+from diffpy.pdfgui.control.molecularpdf import (
+    moleculeStructure,
+    setAtomIsotropicU,
+    structureWithIsotropicU,
+    structureWithSelectedIsotropicU,
+)
 from diffpy.pdfgui.control.organizer import Organizer
 from diffpy.pdfgui.control.pdffitsharp import apply_pdffit_sharpness
 from diffpy.pdfgui.utils import atomic_mass, safeCPickleDumps
@@ -474,37 +480,20 @@ class Fitting(Organizer):
 
     def _structureWithIsotropicU(self, struc, uiso):
         """Return a structure copy with all atoms set to isotropic ADP."""
-        rv = struc.copy()
-        for atom in rv:
-            self._setAtomIsotropicU(atom, uiso)
-        return rv
+        return structureWithIsotropicU(struc, uiso)
 
     def _structureWithSelectedIsotropicU(self, struc, uiso, indices):
         """Return a structure copy with selected atoms set to isotropic ADP."""
-        selected = set(indices)
-        rv = struc.copy()
-        for idx, atom in enumerate(rv):
-            if idx in selected:
-                self._setAtomIsotropicU(atom, uiso)
-        return rv
+        return structureWithSelectedIsotropicU(struc, uiso, indices)
 
     def _setAtomIsotropicU(self, atom, uiso):
         """Set one atom to isotropic ADP."""
-        atom.U[0, 0] = uiso
-        atom.U[1, 1] = uiso
-        atom.U[2, 2] = uiso
-        atom.U[0, 1] = atom.U[1, 0] = 0.0
-        atom.U[0, 2] = atom.U[2, 0] = 0.0
-        atom.U[1, 2] = atom.U[2, 1] = 0.0
+        setAtomIsotropicU(atom, uiso)
         return
 
     def _moleculeStructure(self, struc, uiso):
         """Return selected molecule atoms as an isolated structure copy."""
-        rv = self._structureWithIsotropicU(struc, uiso)
-        indices = struc.getMoleculeAtomIndices()
-        selected = set(indices)
-        rv[:] = [copy.deepcopy(atom) for idx, atom in enumerate(rv) if idx in selected]
-        return rv, indices
+        return moleculeStructure(struc, uiso)
 
     def _bindCMISharpPeakWidthParameters(self, generator, sharp_model):
         """Bind srfit peak-width parameters after installing sharp model."""
