@@ -13,6 +13,7 @@
 """Helpers for molecular PDF calculations and refinements."""
 
 import copy
+import re
 
 import numpy
 
@@ -120,6 +121,13 @@ def extractMoleculeFromSelection(struc, indices, tolerance=DEFAULT_BOND_TOLERANC
     indices = sorted(set(indices))
     if not indices:
         raise ValueError("molecule atom selection must include at least one atom")
+    molecule_indices = _asymmetricUnitMoleculeIndices(struc, indices)
+    if molecule_indices:
+        graph = _molecularBondGraph(struc, tolerance)
+        seed_index = molecule_indices[0]
+        molecule = struc.copy()
+        molecule[:] = _unwrappedComponentAtoms(struc, molecule_indices, graph, seed_index)
+        return molecule, molecule_indices
     graph = _molecularBondGraph(struc, tolerance)
     selected = set(indices)
     seed_index = indices[0]
@@ -127,6 +135,26 @@ def extractMoleculeFromSelection(struc, indices, tolerance=DEFAULT_BOND_TOLERANC
     molecule = struc.copy()
     molecule[:] = _unwrappedComponentAtoms(struc, component, graph, seed_index)
     return molecule, component
+
+
+def _asymmetricUnitMoleculeIndices(struc, indices):
+    """Return original ASU atom indices when labels preserve symmetry suffixes."""
+    selected = set(indices)
+    labels = [getattr(atom, "label", "") for atom in struc]
+    has_symmetry_copies = any(_hasSymmetryCopySuffix(label) for label in labels)
+    if not has_symmetry_copies:
+        return []
+    molecule_indices = [idx for idx, label in enumerate(labels) if label and not _hasSymmetryCopySuffix(label)]
+    if not molecule_indices:
+        return []
+    if not set(molecule_indices).issubset(selected):
+        return []
+    return molecule_indices
+
+
+def _hasSymmetryCopySuffix(label):
+    """Return True for labels generated from symmetry copies, e.g. C1_2."""
+    return re.search(r"_\d+$", label or "") is not None
 
 
 def _unwrapSelectedAtoms(atoms):

@@ -12,6 +12,7 @@
 ##############################################################################
 """End-to-end tests for molecular PDF calculation and refinement."""
 
+import math
 from collections import Counter
 
 import numpy
@@ -100,6 +101,23 @@ def test_molecule_structure_uses_single_component_when_selection_has_whole_cryst
     assert Counter(atom.element for atom in molecule) == {"C": 6, "H": 6}
 
 
+def test_exp_naphthalene_uses_asymmetric_unit_molecule_like_cmi_script():
+    """Check symmetry-expanded CIFs use the original ASU as the molecule."""
+    control = PDFGuiControl()
+    fit = control.newFitting("exp naphthalene molecule extraction")
+    structure = control.loadStructure(fit, datafile("molecular/exp_naphthalene.cif"))
+    structure.setMolecularMode(True)
+    structure.setMoleculeAtoms("all")
+
+    molecule, indices = moleculeStructure(structure, uiso=0.001)
+
+    assert len(structure) == 72
+    assert len(molecule) == 18
+    assert len(indices) == 18
+    assert Counter(atom.element for atom in molecule) == {"C": 10, "H": 8}
+    assert [idx + 1 for idx in indices[:5]] == [1, 5, 9, 13, 17]
+
+
 def test_large_uinter_broadens_high_r_molecular_pdf_when_all_atoms_are_selected():
     """Check Uinter controls high-r intermolecular broadening for all selection."""
     narrow_inter = _calculate_c6h6_high_r_inter_amplitude(0.018)
@@ -108,12 +126,61 @@ def test_large_uinter_broadens_high_r_molecular_pdf_when_all_atoms_are_selected(
     assert broad_inter < 0.1 * narrow_inter
 
 
+def test_exp_naphthalene_molecular_calculation_matches_real_data_scale():
+    """Check real naphthalene data can be calculated with molecular components."""
+    control = PDFGuiControl()
+    fit = control.newFitting("exp naphthalene calculation")
+    structure = control.loadStructure(fit, datafile("molecular/exp_naphthalene.cif"))
+    dataset = control.loadDataset(fit, datafile("molecular/exp_naphthalene.gr"))
+    _configure_exp_naphthalene_structure(structure)
+    calc = control.newCalculation(fit, "exp naphthalene calculation")
+    _configure_exp_naphthalene_pdf(calc)
+    calc.setRGrid(1.1, 0.01, 25.0)
+
+    calc.calculate()
+
+    components = calc.molecular_components[structure.name]
+    assert set(components) == {"r", "Gm", "Gc", "Gmprime", "Ginter"}
+    assert len(components["Gm"]) == len(calc.Gcalc)
+    assert max(abs(g) for r, g in zip(components["r"], components["Gm"]) if r > 8.0) < 0.1
+    assert _scaled_rw(dataset, calc) < 0.35
+
+
 def test_molecular_calculation_ignores_pdfgui_correlated_motion_terms():
     """Check molecular calculation follows the standard CMI ADP-only protocol."""
     baseline = _calculate_c6h6_with_molecular_delta(0.0, 0.0)
     with_delta = _calculate_c6h6_with_molecular_delta(3.0, 3.0)
 
     assert max(abs(v1 - v2) for v1, v2 in zip(baseline, with_delta)) < 1e-12
+
+
+def test_exp_naphthalene_molecular_fit_runs_against_real_data():
+    """Check a short real-data molecular refinement is stable."""
+    control = PDFGuiControl()
+    fitting = control.newFitting("exp naphthalene molecular fit")
+    structure = control.loadStructure(fitting, datafile("molecular/exp_naphthalene.cif"))
+    dataset = control.loadDataset(fitting, datafile("molecular/exp_naphthalene.gr"))
+    _configure_exp_naphthalene_structure(structure)
+    structure.setvar("uinter", 0.1267)
+    structure.constraints["uinter"] = Constraint("@1")
+    dataset.constraints["dscale"] = Constraint("@2")
+    _configure_exp_naphthalene_pdf(dataset)
+    dataset.fitrmin = 1.1
+    dataset.fitrmax = 8.0
+    dataset.fitrstep = 0.04
+
+    fitting.updateParameters()
+    fitting.parameters[1].setInitial(0.1267)
+    fitting.parameters[2].setInitial(0.08)
+    fitting.getServer()
+    fitting.configure()
+
+    assert fitting.refine_step() is True
+
+    assert fitting.rw < 0.30
+    assert fitting.parameters[1].refined > 0.0
+    assert fitting.parameters[2].refined > 0.0
+    assert structure.refined.getvar("uinter") == pytest.approx(fitting.parameters[1].refined)
 
 
 def test_molecular_fit_matches_calculation_when_all_atoms_are_selected(tmp_path):
@@ -159,6 +226,36 @@ def test_molecular_fit_matches_calculation_when_all_atoms_are_selected(tmp_path)
     assert fitting.rw < 0.03
     assert fitting.parameters[1].refined == pytest.approx(target_uintra, abs=2e-4)
     assert fitting.parameters[2].refined == pytest.approx(target_uinter, abs=5e-4)
+
+
+def _configure_exp_naphthalene_structure(structure):
+    """Apply CMI-script-like molecular settings to experimental naphthalene."""
+    structure.setMolecularMode(True)
+    structure.setMoleculeAtoms("all")
+    structure.setvar("uintra", 0.232 / (8 * math.pi**2))
+    structure.setvar("uinter", 3.72 / (8 * math.pi**2))
+    return
+
+
+def _configure_exp_naphthalene_pdf(obj):
+    """Apply PDF settings from the experimental naphthalene data reduction."""
+    obj.qmax = 19.5
+    obj.qdamp = 0.06
+    obj.qbroad = 0.0
+    return
+
+
+def _scaled_rw(dataset, calc):
+    """Return best-scale Rw between observed data and a calculation."""
+    robs = numpy.array(dataset.robs)
+    gobs = numpy.array(dataset.Gobs)
+    rcalc = numpy.array(calc.rcalc)
+    gcalc = numpy.array(calc.Gcalc)
+    mask = (robs >= rcalc[0]) & (robs <= rcalc[-1])
+    ginterp = numpy.interp(robs[mask], rcalc, gcalc)
+    scale = numpy.dot(gobs[mask], ginterp) / numpy.dot(ginterp, ginterp)
+    diff = gobs[mask] - scale * ginterp
+    return (numpy.dot(diff, diff) / numpy.dot(gobs[mask], gobs[mask])) ** 0.5
 
 
 def _calculate_c6h6_with_molecular_delta(delta1, delta2):
