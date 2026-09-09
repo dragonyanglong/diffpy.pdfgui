@@ -787,6 +787,16 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
             self._selectedCells = gridutils.getSelectedCells(self.gridAtoms)
         except TypeError:
             raise TempControlSelectError("controlselecterror")
+        # wx.grid's boolean editor can report only the clicked cell.  Expand
+        # selected blocks explicitly so molecular flags can be edited together.
+        if self._isMolecularAtomColumn(j):
+            blocks = self.gridAtoms.GetSelectionBlockTopLeft()
+            bottoms = self.gridAtoms.GetSelectionBlockBottomRight()
+            for (top, left), (bottom, right) in zip(blocks, bottoms):
+                for row in range(top, bottom + 1):
+                    for col in range(left, right + 1):
+                        if col == j and (row, col) not in self._selectedCells:
+                            self._selectedCells.append((row, col))
         return
 
     def onCellChange(self, event):  # wxGlade: PhaseConfigurePanel.<event_handler>
