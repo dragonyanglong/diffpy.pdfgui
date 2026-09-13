@@ -423,7 +423,8 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         """Populate molecular atom membership and U columns."""
         if not self.structure or not self.structure.hasMolecularMode():
             return
-        molecule_rows = set(self.structure.getMoleculeAtomIndices())
+        order = self._molecularDisplayOrder()
+        molecule_rows = {order.index(i) for i in self.structure.getMoleculeAtomIndices()}
         uintra = phasepanelutils.float2str(self.structure.pdffit.get("uintra", 0.001))
         uinter = phasepanelutils.float2str(self.structure.pdffit.get("uinter", 0.01))
         gray = wx.SystemSettings.GetColour(wx.SYS_COLOUR_GRAYTEXT)
@@ -444,6 +445,12 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
                 self.gridAtoms.SetReadOnly(row, col, (not is_molecule) or constrained)
                 self.gridAtoms.SetCellBackgroundColour(row, col, gray if (not is_molecule or constrained) else wx.NullColour)
         return
+
+    def _molecularDisplayOrder(self):
+        """Return row-to-structure indices for the molecular table."""
+        if not self.structure or not self.structure.hasMolecularMode():
+            return list(range(len(self.structure or [])))
+        return sorted(range(len(self.structure)), key=lambda i: (self.structure[i].element, i))
 
     def _molecularUVarName(self, col):
         """Map a molecular U column to its parameter name."""
@@ -569,15 +576,16 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         if not self.mainFrame or self.structure is None:
             return
 
+        atom_index = self._molecularDisplayOrder()[i] if self.structure.hasMolecularMode() else i
         if self._isMolecularAtomColumn(j):
-            return self._applyMolecularAtomCellChange(i, j, value)
+            return self._applyMolecularAtomCellChange(atom_index, j, value)
 
         # The element name
         if j == 0:
             value = value.title()
             if not is_element(value):
                 return
-            self.structure[i].element = value  # element
+            self.structure[atom_index].element = value  # element
             return value
 
         # Other entries
@@ -587,25 +595,25 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
             if value == "":
                 value = 0.0
             if j == 1:
-                self.structure[i].xyz[0] = value  # x
+                self.structure[atom_index].xyz[0] = value  # x
             elif j == 2:
-                self.structure[i].xyz[1] = value  # y
+                self.structure[atom_index].xyz[1] = value  # y
             elif j == 3:
-                self.structure[i].xyz[2] = value  # z
+                self.structure[atom_index].xyz[2] = value  # z
             elif j == 4:
-                self.structure[i].U[0, 0] = value  # U(1,1)
+                self.structure[atom_index].U[0, 0] = value  # U(1,1)
             elif j == 5:
-                self.structure[i].U[1, 1] = value  # U(2,2)
+                self.structure[atom_index].U[1, 1] = value  # U(2,2)
             elif j == 6:
-                self.structure[i].U[2, 2] = value  # U(3,3)
+                self.structure[atom_index].U[2, 2] = value  # U(3,3)
             elif j == 7:
-                self.structure[i].U[0, 1] = self.structure[i].U[1, 0] = value  # U(1,2)
+                self.structure[atom_index].U[0, 1] = self.structure[atom_index].U[1, 0] = value  # U(1,2)
             elif j == 8:
-                self.structure[i].U[0, 2] = self.structure[i].U[2, 0] = value  # U(1,3)
+                self.structure[atom_index].U[0, 2] = self.structure[atom_index].U[2, 0] = value  # U(1,3)
             elif j == 9:
-                self.structure[i].U[1, 2] = self.structure[i].U[2, 1] = value  # U(2,3)
+                self.structure[atom_index].U[1, 2] = self.structure[atom_index].U[2, 1] = value  # U(2,3)
             elif j == 10:
-                self.structure[i].occupancy = value  # occupancy
+                self.structure[atom_index].occupancy = value  # occupancy
 
             self.mainFrame.needsSave()
             return value
@@ -635,7 +643,6 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
             return None
         self.structure.setvar(varname, value)
         self.mainFrame.needsSave()
-        wx.CallAfter(self.refresh)
         return phasepanelutils.float2str(value)
 
     def _applyMoleculeMembershipChange(self, row, value):
@@ -653,7 +660,6 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         except Exception:
             return None
         self.mainFrame.needsSave()
-        wx.CallAfter(self.refresh)
         return "1" if row in selected else ""
 
     def _cellValueAsBool(self, value):
@@ -808,11 +814,21 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         j = event.GetCol()
 
         value = self.gridAtoms.GetCellValue(i, j)
+        if self._isMolecularAtomColumn(j):
+            selected = set(gridutils.getSelectedCells(self.gridAtoms))
+            tops = self.gridAtoms.GetSelectionBlockTopLeft()
+            bottoms = self.gridAtoms.GetSelectionBlockBottomRight()
+            for (top, left), (bottom, right) in zip(tops, bottoms):
+                if left <= j <= right:
+                    selected.update((row, j) for row in range(top, bottom + 1))
+            self._selectedCells = list(selected)
         while (i, j) in self._selectedCells:
             self._selectedCells.remove((i, j))
         # We need the edited cell to be at the front of the list
         self._selectedCells.insert(0, (i, j))
         self.fillCells(value)
+        if self._isMolecularAtomColumn(j):
+            wx.CallAfter(self.refresh)
         self._focusedText = None
         return
 

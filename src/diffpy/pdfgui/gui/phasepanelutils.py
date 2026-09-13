@@ -147,7 +147,9 @@ def refreshGrid(panel):
         elif natoms < nrows:
             panel.gridAtoms.DeleteRows(numRows=nrows - natoms)
         panel.gridAtoms.ClearGrid()
-        for i, atom in enumerate(panel.structure):
+        order = panel._molecularDisplayOrder() if hasattr(panel, "_molecularDisplayOrder") else range(len(panel.structure))
+        for i, atom_index in enumerate(order):
+            atom = panel.structure[atom_index]
             panel.gridAtoms.SetCellValue(i, 0, str(atom.element))  # element
             panel.gridAtoms.SetCellValue(i, 1, float2str(atom.xyz[0]))  # x
             panel.gridAtoms.SetCellValue(i, 2, float2str(atom.xyz[1]))  # y
