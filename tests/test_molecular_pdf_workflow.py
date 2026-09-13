@@ -361,3 +361,43 @@ def test_molecular_refinement_recovers_synthetic_u_parameters(case):
     assert fitting.parameters[2].refined == pytest.approx(case["uinter"], abs=5e-4)
     assert structure.refined.getvar("uintra") == pytest.approx(fitting.parameters[1].refined)
     assert structure.refined.getvar("uinter") == pytest.approx(fitting.parameters[2].refined)
+
+
+@pytest.mark.parametrize("case", MOLECULAR_CASES, ids=[case["name"] for case in MOLECULAR_CASES])
+def test_calculated_gr_can_be_refined_from_initial_cif(case, tmp_path):
+    """Generate experimental data from CIF, then refine it from perturbed ADPs."""
+    generated_gr = tmp_path / (case["name"] + "_roundtrip.gr")
+
+    calc_control = PDFGuiControl()
+    calc_fit = calc_control.newFitting(case["name"] + " roundtrip calculation")
+    calc_structure = calc_control.loadStructure(calc_fit, datafile(case["cif"]))
+    _configure_molecular_phase(calc_structure, case)
+    calc = calc_control.newCalculation(calc_fit, case["name"] + " roundtrip calculation")
+    _configure_pdf_settings(calc)
+    calc.setRGrid(0.5, 0.05, 12.0)
+    calc.calculate()
+    calc.write(str(generated_gr))
+
+    fit_control = PDFGuiControl()
+    fitting = fit_control.newFitting(case["name"] + " roundtrip fit")
+    structure = fit_control.loadStructure(fitting, datafile(case["cif"]))
+    dataset = fit_control.loadDataset(fitting, str(generated_gr))
+    _configure_molecular_phase(structure, case)
+    structure.setvar("uintra", 0.006)
+    structure.setvar("uinter", 0.045)
+    structure.constraints["uintra"] = Constraint("@1")
+    structure.constraints["uinter"] = Constraint("@2")
+    _configure_pdf_settings(dataset)
+    dataset.fitrmin = 0.8
+    dataset.fitrmax = 11.5
+
+    fitting.updateParameters()
+    fitting.parameters[1].setInitial(0.006)
+    fitting.parameters[2].setInitial(0.045)
+    fitting.getServer()
+    fitting.configure()
+
+    assert fitting.refine_step() is True
+    assert fitting.rw < 0.02
+    assert fitting.parameters[1].refined == pytest.approx(case["uintra"], abs=2e-4)
+    assert fitting.parameters[2].refined == pytest.approx(case["uinter"], abs=5e-4)
