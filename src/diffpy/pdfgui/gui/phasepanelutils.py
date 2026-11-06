@@ -52,10 +52,10 @@ def float2str(x):
 
 def atomGridLabels(panel):
     """Return atom grid labels for the current panel structure."""
-    if panel.structure is not None and panel.structure.hasMolecularMode():
-        return MOLECULAR_ATOM_GRID_LABELS
     if panel.structure is not None and getattr(panel.structure.owner, "hasMagneticMode", lambda: False)():
         return MAGNETIC_ATOM_GRID_LABELS
+    if panel.structure is not None and panel.structure.hasMolecularMode():
+        return MOLECULAR_ATOM_GRID_LABELS
     return ATOM_GRID_LABELS
 
 
@@ -99,7 +99,7 @@ def refreshTextCtrls(panel):
         panel.textCtrlRcut.SetValue("")
         panel.textCtrlStepcut.SetValue("")
         panel.textCtrlSpdiameter.SetValue("")
-        for _, name, _ in getattr(panel, "_magneticControls", ()):
+        for _, name, _ in getattr(panel, "_magneticParameterControls", ()):
             getattr(panel, name).SetValue("")
 
     else:
@@ -118,7 +118,7 @@ def refreshTextCtrls(panel):
         panel.textCtrlRcut.SetValue(float2str(panel.structure.pdffit["rcut"]))
         panel.textCtrlStepcut.SetValue(float2str(panel.structure.pdffit["stepcut"]))
         panel.textCtrlSpdiameter.SetValue(float2str(panel.structure.pdffit["spdiameter"]))
-        for _, name, parameter in getattr(panel, "_magneticControls", ()):
+        for _, name, parameter in getattr(panel, "_magneticParameterControls", ()):
             if hasattr(panel, name):
                 getattr(panel, name).SetValue(float2str(panel.structure.getvar(parameter)))
     return

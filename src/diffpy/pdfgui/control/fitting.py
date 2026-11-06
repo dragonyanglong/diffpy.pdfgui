@@ -220,6 +220,8 @@ class Fitting(Organizer):
     def setMolecularMode(self, enabled):
         """Enable or disable molecular PDF behavior for this fit."""
         self.molecular_mode = bool(enabled)
+        if self.molecular_mode:
+            self.magnetic_mode = False
         return
 
     def hasMolecularMode(self):
@@ -229,6 +231,8 @@ class Fitting(Organizer):
     def setMagneticMode(self, enabled):
         """Enable or disable magnetic PDF fitting for this fit."""
         self.magnetic_mode = bool(enabled)
+        if self.magnetic_mode:
+            self.molecular_mode = False
         return
 
     def hasMagneticMode(self):
@@ -544,10 +548,18 @@ class Fitting(Organizer):
             contribution.newParameter(scale_name, struc.getvar("pscale"))
             phase_scale = getattr(contribution, scale_name)
             if self.hasMagneticMode():
-                from diffpy.pdfgui.control.magneticpdf import create_mpdf_model, rotate_spins_to_angles
+                from diffpy.pdfgui.control.magneticpdf import (
+                    create_mpdf_model,
+                    rotate_spins_to_angles,
+                )
 
-                magnetic_parameters = struc.magnetic_parameters
-                calculator, magstructure, initial_spins, normalized = create_mpdf_model(
+                magnetic_pdf_parameters = struc.magnetic_pdf_parameters
+                (
+                    magnetic_calculator,
+                    magnetic_structure,
+                    magnetic_initial_spins,
+                    magnetic_pdf_normalized,
+                ) = create_mpdf_model(
                     struc.magnetic_source,
                     dataset.fitrmin,
                     dataset.fitrmax,
@@ -566,22 +578,27 @@ class Fitting(Organizer):
                 }
 
                 def magnetic_pdf(ordscale, parascale, theta, phi, xi, rvalue):
-                    calculator.ordScale = ordscale
-                    calculator.paraScale = parascale
-                    magstructure.corrLength = xi
-                    magstructure.spins[:] = rotate_spins_to_angles(initial_spins, theta, phi)
-                    rcalc, fcalc, dcalc = calculator.calc(both=True)
-                    curve = fcalc if normalized else dcalc
+                    magnetic_calculator.ordScale = ordscale
+                    magnetic_calculator.paraScale = parascale
+                    magnetic_structure.corrLength = xi
+                    magnetic_structure.spins[:] = rotate_spins_to_angles(
+                        magnetic_initial_spins, theta, phi
+                    )
+                    rcalc, fcalc, dcalc = magnetic_calculator.calc(both=True)
+                    curve = fcalc if magnetic_pdf_normalized else dcalc
                     return np.interp(rvalue, rcalc, curve, left=0.0, right=0.0)
 
-                function_args = [parameter_names[key] for key in ("ordscale", "parascale", "theta", "phi", "xi")]
+                function_args = [
+                    parameter_names[key]
+                    for key in ("ordscale", "parascale", "theta", "phi", "xi")
+                ]
                 contribution.registerFunction(
                     magnetic_pdf,
                     name=function_name,
                     argnames=function_args + ["r"],
                 )
                 for key, parameter_name in parameter_names.items():
-                    contribution.get(parameter_name).value = magnetic_parameters[key]
+                    contribution.get(parameter_name).value = magnetic_pdf_parameters[key]
                 equation_terms.append(
                     "%s * %s(%s, r)"
                     % (scale_name, function_name, ", ".join(function_args))
@@ -592,17 +609,17 @@ class Fitting(Organizer):
                         "generator": None,
                         "phase_scale": phase_scale,
                         "atom_map": [],
-                        "magnetic_calculator": calculator,
-                        "magnetic_structure": magstructure,
-                        "magnetic_initial_spins": initial_spins,
-                        "magnetic_parameters": {
+                        "magnetic_pdf_calculator": magnetic_calculator,
+                        "magnetic_pdf_structure": magnetic_structure,
+                        "magnetic_pdf_initial_spins": magnetic_initial_spins,
+                        "magnetic_pdf_parameters": {
                             key: contribution.get(parameter_name)
                             for key, parameter_name in parameter_names.items()
                         },
                     }
                 )
             elif struc.hasMolecularMode():
-                molecular_term, molecular_generators = self._configureCMIMolecularPhase(
+                molecular_term, molecular_generators = self._configureCMIMolecularPDFPhase(
                     didx, sidx, dataset, struc, contribution, phase_scale
                 )
                 equation_terms.append("%s * (%s)" % (scale_name, molecular_term))
@@ -630,7 +647,7 @@ class Fitting(Organizer):
             "generators": generators,
         }
 
-    def _configureCMIMolecularPhase(self, didx, sidx, dataset, struc, contribution, phase_scale):
+    def _configureCMIMolecularPDFPhase(self, didx, sidx, dataset, struc, contribution, phase_scale):
         """Build Gm + Gc - Gmprime generators for one molecular phase."""
         selected_indices = struc.getMoleculeAtomIndices()
         molecule_intra, molecule_indices = self._moleculeStructure(struc, struc.getvar("uintra"))
@@ -1597,12 +1614,12 @@ class Fitting(Organizer):
                     constrained_phase_scales.add(scale_id)
                 continue
             if key_ref in ("ordscale", "parascale", "theta", "phi", "xi"):
-                magnetic_parameters = target.get("magnetic_parameters")
-                if magnetic_parameters is None or key_ref not in magnetic_parameters:
+                magnetic_pdf_parameters = target.get("magnetic_pdf_parameters")
+                if magnetic_pdf_parameters is None or key_ref not in magnetic_pdf_parameters:
                     raise ControlValueError(
                         "Magnetic parameter %r is only available in a Magnetic Fit" % key_ref
                     )
-                self.cmirecipe.constrain(magnetic_parameters[key_ref], var_name)
+                self.cmirecipe.constrain(magnetic_pdf_parameters[key_ref], var_name)
                 continue
             if generator is None:
                 raise ControlValueError(
@@ -1636,45 +1653,45 @@ class Fitting(Organizer):
                 else:
                     handled = False
             elif key_ref == 'uintra':
-                molecular_u_applied = self._constrainCMIMolecularU(
+                molecular_u_applied = self._constrainCMIMolecularPDFU(
                     target, var_name, roles=("gm",), original_index=_oneBasedToZeroBased(key_arg)
                 ) or molecular_u_applied
             elif key_ref == 'uinter':
-                molecular_u_applied = self._constrainCMIMolecularU(
+                molecular_u_applied = self._constrainCMIMolecularPDFU(
                     target, var_name, roles=("gc", "gmp"), original_index=_oneBasedToZeroBased(key_arg)
                 ) or molecular_u_applied
             elif key_ref == 'u11':
-                if self._isMolecularAtomADPConstraint(target, key_ref, key_arg):
+                if self._isMolecularPDFAtomADPConstraint(target, key_ref, key_arg):
                     continue
                 atom = self._targetCMIAtom(target, atoms, key_arg)
                 if atom is not None:
                     self.cmirecipe.constrain(atom.U11, var_name)
             elif key_ref == 'u22':
-                if self._isMolecularAtomADPConstraint(target, key_ref, key_arg):
+                if self._isMolecularPDFAtomADPConstraint(target, key_ref, key_arg):
                     continue
                 atom = self._targetCMIAtom(target, atoms, key_arg)
                 if atom is not None:
                     self.cmirecipe.constrain(atom.U22, var_name)
             elif key_ref == 'u33':
-                if self._isMolecularAtomADPConstraint(target, key_ref, key_arg):
+                if self._isMolecularPDFAtomADPConstraint(target, key_ref, key_arg):
                     continue
                 atom = self._targetCMIAtom(target, atoms, key_arg)
                 if atom is not None:
                     self.cmirecipe.constrain(atom.U33, var_name)
             elif key_ref == 'u12':
-                if self._isMolecularAtomADPConstraint(target, key_ref, key_arg):
+                if self._isMolecularPDFAtomADPConstraint(target, key_ref, key_arg):
                     continue
                 atom = self._targetCMIAtom(target, atoms, key_arg)
                 if atom is not None:
                     self.cmirecipe.constrain(atom.U12, var_name)
             elif key_ref == 'u13':
-                if self._isMolecularAtomADPConstraint(target, key_ref, key_arg):
+                if self._isMolecularPDFAtomADPConstraint(target, key_ref, key_arg):
                     continue
                 atom = self._targetCMIAtom(target, atoms, key_arg)
                 if atom is not None:
                     self.cmirecipe.constrain(atom.U13, var_name)
             elif key_ref == 'u23':
-                if self._isMolecularAtomADPConstraint(target, key_ref, key_arg):
+                if self._isMolecularPDFAtomADPConstraint(target, key_ref, key_arg):
                     continue
                 atom = self._targetCMIAtom(target, atoms, key_arg)
                 if atom is not None:
@@ -1703,7 +1720,7 @@ class Fitting(Organizer):
             raise ControlValueError("Unsupported CMI constraint variable %r" % key)
         return
 
-    def _isMolecularAtomADPConstraint(self, target, key_ref, key_arg):
+    def _isMolecularPDFAtomADPConstraint(self, target, key_ref, key_arg):
         """Return True when molecular Uintra/Uinter owns this atom ADP."""
         if key_ref not in ("u11", "u22", "u33", "u12", "u13", "u23"):
             return False
@@ -1722,7 +1739,7 @@ class Fitting(Organizer):
             return None
         return atoms[atom_map.index(original_index)]
 
-    def _constrainCMIMolecularU(self, target, var_name, roles, original_index=None):
+    def _constrainCMIMolecularPDFU(self, target, var_name, roles, original_index=None):
         """Constrain molecular mode isotropic ADP parameters on one target."""
         if target.get("molecular_role") not in roles:
             return False

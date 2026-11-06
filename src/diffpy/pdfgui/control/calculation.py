@@ -225,11 +225,11 @@ class Calculation(PDFComponent):
         setAtomIsotropicU(atom, uiso)
         return
 
-    def _molecularStructure(self, struc, uiso):
+    def _molecularPDFStructure(self, struc, uiso):
         """Return selected molecule atoms as an isolated structure copy."""
         return moleculeStructure(struc, uiso)[0]
 
-    def _newMolecularCMIPDFGenerator(self, name, pctype):
+    def _newMolecularPDFGenerator(self, name, pctype):
         """Create and configure a srfit PDF generator for molecular calculation."""
         if pctype == "PC":
             generator = PDFGenerator(name)
@@ -248,34 +248,34 @@ class Calculation(PDFComponent):
         generator.scale.value = self.dscale
         return generator
 
-    def _configureMolecularCMIPhaseGenerator(self, generator, struc):
+    def _configureMolecularPDFGenerator(self, generator, struc):
         """Apply phase-specific PDFgui options to a molecular generator."""
         # Match the standard DiffPy-CMI molecular PDF protocol:
         # mol + wcrst - wmol use ADP broadening only, with no PDFgui
         # correlated-motion or shape-envelope modifiers.
         return
 
-    def _calculateMolecularPhase(self, pc, struc):
+    def _calculateMolecularPDFPhase(self, pc, struc):
         """Calculate one molecular PDF phase using Gm + Gc - Gmprime."""
         uintra = struc.getvar("uintra")
         uinter = struc.getvar("uinter")
         molecule_indices = struc.getMoleculeAtomIndices()
-        molecule_intra = self._molecularStructure(struc, uintra)
+        molecule_intra = self._molecularPDFStructure(struc, uintra)
         crystal_inter = self._structureWithSelectedIsotropicU(struc, uinter, molecule_indices)
-        molecule_inter = self._molecularStructure(struc, uinter)
+        molecule_inter = self._molecularPDFStructure(struc, uinter)
 
         r_gc = numpy.arange(self.rmin, self.rmax, self.rstep)
         # Gm/Gmprime are isolated molecules; Gc is the periodic crystal term.
-        gm_calc = self._newMolecularCMIPDFGenerator("gm", "DPC")
-        gc_calc = self._newMolecularCMIPDFGenerator("gc", "PC")
-        gmp_calc = self._newMolecularCMIPDFGenerator("gmp", "DPC")
+        gm_calc = self._newMolecularPDFGenerator("gm", "DPC")
+        gc_calc = self._newMolecularPDFGenerator("gc", "PC")
+        gmp_calc = self._newMolecularPDFGenerator("gmp", "DPC")
         for generator, phase in (
             (gm_calc, molecule_intra),
             (gc_calc, crystal_inter),
             (gmp_calc, molecule_inter),
         ):
             generator.setStructure(phase)
-            self._configureMolecularCMIPhaseGenerator(generator, struc)
+            self._configureMolecularPDFGenerator(generator, struc)
 
         g_gm = gm_calc(r_gc)
         g_gc = gc_calc(r_gc)
@@ -289,6 +289,21 @@ class Calculation(PDFComponent):
             "Ginter": (g_gc - g_gmp).tolist(),
         }
         return r_gc, g_total
+
+    def _calculateMagneticPhase(self, struc):
+        """Calculate one Magnetic PDF phase from its MCIF and site settings."""
+        return calculate_mpdf(
+            struc.magnetic_source,
+            self.rmin,
+            self.rmax,
+            self.rstep,
+            normalized=self.mpdf_normalized,
+            qmin=self.qmin,
+            qmax=self.qmax,
+            qdamp=self.qdamp,
+            magnetic_ions=struc.magnetic_ions,
+            magnetic_atoms=struc.magnetic_atoms,
+        )
 
     def calculate(self):
         """Perform calculation with diffpy.srreal."""
@@ -308,18 +323,7 @@ class Calculation(PDFComponent):
             r_list = []
             g_list = []
             for struc in self.owner.strucs:
-                r, g = calculate_mpdf(
-                    struc.magnetic_source,
-                    self.rmin,
-                    self.rmax,
-                    self.rstep,
-                    normalized=self.mpdf_normalized,
-                    qmin=self.qmin,
-                    qmax=self.qmax,
-                    qdamp=self.qdamp,
-                    magnetic_ions=struc.magnetic_ions,
-                    magnetic_atoms=struc.magnetic_atoms,
-                )
+                r, g = self._calculateMagneticPhase(struc)
                 r_list.append(r)
                 g_list.append(g * struc.getvar("pscale"))
             self.rcalc = r_list[0].tolist()
@@ -338,7 +342,7 @@ class Calculation(PDFComponent):
             # pc is for one calculation. the common setting
             # pc_temp is for each phase, specific setting
             if struc.hasMolecularMode():
-                r, g = self._calculateMolecularPhase(pc, struc)
+                r, g = self._calculateMolecularPDFPhase(pc, struc)
             else:
                 pc_temp = self._configurePhaseCalculator(pc.copy(), struc)
                 r, g = pc_temp(nometa(struc))

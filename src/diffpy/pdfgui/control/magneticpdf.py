@@ -27,15 +27,15 @@ def create_mpdf_model(
     except ImportError as error:
         raise ImportError("Magnetic PDF calculation requires diffpy.mpdf") from error
 
-    magstructure = create_from_mcif(mcif, rmaxAtoms=max(float(rmax), 1.0))
+    magnetic_structure = create_from_mcif(mcif, rmaxAtoms=max(float(rmax), 1.0))
     magnetic_ions = magnetic_ions or {}
     selected = set(magnetic_atoms or ())
     if magnetic_atoms is not None and not selected:
         raise ValueError("Select at least one magnetic atom in the phase configuration")
-    for species_name, species in list(magstructure.species.items()):
+    for species_name, species in list(magnetic_structure.species.items()):
         selected_indices = [index for index in species.strucIdxs if index + 1 in selected]
         if magnetic_atoms is not None and not selected_indices:
-            del magstructure.species[species_name]
+            del magnetic_structure.species[species_name]
             continue
         if magnetic_atoms is not None:
             species.strucIdxs = numpy.asarray(selected_indices, dtype=int)
@@ -58,14 +58,14 @@ def create_mpdf_model(
         if getFFparams(ion) == ["none"]:
             raise ValueError("No magnetic form factor is available for %s" % ion)
         species.ffparamkey = ion
-    if not magstructure.species:
+    if not magnetic_structure.species:
         raise ValueError("The MCIF file does not contain selected magnetic atoms")
-    magstructure.makeAll()
-    if not numpy.isfinite(magstructure.spins).all() or not numpy.any(magstructure.spins):
+    magnetic_structure.makeAll()
+    if not numpy.isfinite(magnetic_structure.spins).all() or not numpy.any(magnetic_structure.spins):
         raise ValueError("The MCIF magnetic moments are missing, non-finite, or zero")
 
     calculator = MPDFcalculator(
-        magstruc=magstructure,
+        magstruc=magnetic_structure,
         rmin=rmin,
         rmax=rmax,
         rstep=rstep,
@@ -73,7 +73,12 @@ def create_mpdf_model(
         qmin=qmin if qmax > 0 else -1.0,
         qmax=qmax if qmax > 0 else -1.0,
     )
-    return calculator, magstructure, numpy.asarray(magstructure.spins).copy(), bool(normalized)
+    return (
+        calculator,
+        magnetic_structure,
+        numpy.asarray(magnetic_structure.spins).copy(),
+        bool(normalized),
+    )
 
 
 def rotate_spins_to_angles(spins, theta_degrees, phi_degrees):

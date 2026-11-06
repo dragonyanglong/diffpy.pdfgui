@@ -83,7 +83,7 @@ class FitStructure(PDFStructure):
         self.magnetic_source = ""
         self.magnetic_ions = {}
         self.magnetic_atoms = set()
-        self.magnetic_parameters = {
+        self.magnetic_pdf_parameters = {
             "ordscale": 20.0,
             "parascale": 20.0,
             "theta": 90.0,
@@ -102,6 +102,10 @@ class FitStructure(PDFStructure):
             self.molecule_atoms = "all"
         self.initial.pdffit.setdefault("uintra", 0.001)
         self.initial.pdffit.setdefault("uinter", 0.01)
+        return
+
+    def _ensure_magnetic_pdf_defaults(self):
+        """Ensure Magnetic PDF fields exist after reading older projects."""
         if not hasattr(self, "magnetic_source"):
             self.magnetic_source = ""
         if not hasattr(self, "magnetic_ions"):
@@ -115,11 +119,11 @@ class FitStructure(PDFStructure):
             "phi": 0.0,
             "xi": 100.0,
         }
-        if not hasattr(self, "magnetic_parameters"):
-            self.magnetic_parameters = defaults
+        if not hasattr(self, "magnetic_pdf_parameters"):
+            self.magnetic_pdf_parameters = getattr(self, "magnetic_parameters", defaults)
         else:
             for key, value in defaults.items():
-                self.magnetic_parameters.setdefault(key, value)
+                self.magnetic_pdf_parameters.setdefault(key, value)
         return
 
     def _set_cartesian_coordinates(self, enabled):
@@ -222,6 +226,7 @@ class FitStructure(PDFStructure):
         # values.  To be removed and handled by atom isotropy column.
         self.anisotropy = True
         self._ensure_molecular_defaults()
+        self._ensure_magnetic_pdf_defaults()
         return p
 
     def readStr(self, s, format="auto"):
@@ -240,6 +245,7 @@ class FitStructure(PDFStructure):
         # values.  To be removed and handled by atom isotropy column.
         self.anisotropy = True
         self._ensure_molecular_defaults()
+        self._ensure_magnetic_pdf_defaults()
         return p
 
     def setMagneticIon(self, atom_index, ion):
@@ -257,17 +263,18 @@ class FitStructure(PDFStructure):
     def setvar(self, var, value):
         """Set a regular phase variable or one magnetic fit parameter."""
         key = str(var).strip()
-        if key in getattr(self, "magnetic_parameters", {}):
-            self.magnetic_parameters[key] = float(value)
+        self._ensure_magnetic_pdf_defaults()
+        if key in self.magnetic_pdf_parameters:
+            self.magnetic_pdf_parameters[key] = float(value)
             return
         return PDFStructure.setvar(self, key, value)
 
     def getvar(self, var):
         """Get a regular phase variable or one magnetic fit parameter."""
         key = str(var).strip()
-        if key in getattr(self, "magnetic_parameters", {}):
-            self._ensure_molecular_defaults()
-            return self.magnetic_parameters[key]
+        self._ensure_magnetic_pdf_defaults()
+        if key in self.magnetic_pdf_parameters:
+            return self.magnetic_pdf_parameters[key]
         return PDFStructure.getvar(self, key)
 
     def setMagneticAtom(self, atom_index, magnetic):
@@ -914,7 +921,9 @@ class FitStructure(PDFStructure):
         other.magnetic_source = getattr(self, "magnetic_source", "")
         other.magnetic_ions = copy.deepcopy(getattr(self, "magnetic_ions", {}))
         other.magnetic_atoms = copy.deepcopy(getattr(self, "magnetic_atoms", set()))
-        other.magnetic_parameters = copy.deepcopy(getattr(self, "magnetic_parameters", {}))
+        other.magnetic_pdf_parameters = copy.deepcopy(
+            getattr(self, "magnetic_pdf_parameters", getattr(self, "magnetic_parameters", {}))
+        )
         if isinstance(other, FitStructure):
             other._set_cartesian_coordinates(self.hasCartesianCoordinates())
         return other
@@ -971,12 +980,15 @@ class FitStructure(PDFStructure):
             self.magnetic_ions = CtrlUnpickler.loads(z.read(subpath + "magnetic_ions"))
         if "magnetic_atoms" in rootDict:
             self.magnetic_atoms = set(CtrlUnpickler.loads(z.read(subpath + "magnetic_atoms")))
-        if "magnetic_parameters" in rootDict:
-            self.magnetic_parameters = CtrlUnpickler.loads(z.read(subpath + "magnetic_parameters"))
+        if "magnetic_pdf_parameters" in rootDict:
+            self.magnetic_pdf_parameters = CtrlUnpickler.loads(z.read(subpath + "magnetic_pdf_parameters"))
+        elif "magnetic_parameters" in rootDict:
+            self.magnetic_pdf_parameters = CtrlUnpickler.loads(z.read(subpath + "magnetic_parameters"))
         for key in ("uintra", "uinter"):
             if key in rootDict:
                 self.initial.pdffit[key] = float(asunicode(z.read(subpath + key)))
         self._ensure_molecular_defaults()
+        self._ensure_magnetic_pdf_defaults()
         return
 
     def save(self, z, subpath):
@@ -1013,11 +1025,14 @@ class FitStructure(PDFStructure):
             z.writestr(subpath + "magnetic_ions", safeCPickleDumps(self.magnetic_ions))
         if self.magnetic_atoms:
             z.writestr(subpath + "magnetic_atoms", safeCPickleDumps(self.magnetic_atoms))
-        if self.magnetic_parameters and (
+        if self.magnetic_pdf_parameters and (
             self.magnetic_source or (self.owner and self.owner.hasMagneticMode())
         ):
-            z.writestr(subpath + "magnetic_parameters", safeCPickleDumps(self.magnetic_parameters))
+            z.writestr(
+                subpath + "magnetic_pdf_parameters", safeCPickleDumps(self.magnetic_pdf_parameters)
+            )
         self._ensure_molecular_defaults()
+        self._ensure_magnetic_pdf_defaults()
         z.writestr(subpath + "uintra", "%g" % self.initial.pdffit["uintra"])
         z.writestr(subpath + "uinter", "%g" % self.initial.pdffit["uinter"])
         return

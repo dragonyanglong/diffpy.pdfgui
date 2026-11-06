@@ -310,13 +310,13 @@ class TestCalculation(unittest.TestCase):
         calc.qmax = 20.0
         calc.setRGrid(1.0, 0.1, 5.0)
         created = []
-        new_generator = calc._newMolecularCMIPDFGenerator
+        new_generator = calc._newMolecularPDFGenerator
 
         def record_generator(name, pctype):
             created.append((name, pctype))
             return new_generator(name, pctype)
 
-        calc._newMolecularCMIPDFGenerator = record_generator
+        calc._newMolecularPDFGenerator = record_generator
 
         calc.calculate()
 

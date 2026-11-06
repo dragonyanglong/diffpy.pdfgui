@@ -189,14 +189,14 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         sizerMain.Add(self.sizerMagneticParameters, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 5)
         grid_sizer_magnetic = wx.FlexGridSizer(2, 6, 0, 0)
         self.sizerMagneticParameters.Add(grid_sizer_magnetic, 1, wx.EXPAND, 0)
-        self._magneticControls = (
+        self._magneticParameterControls = (
             ("ordScale", "textCtrlOrdScale", "ordscale"),
             ("paraScale", "textCtrlParaScale", "parascale"),
             ("theta (degrees)", "textCtrlMagTheta", "theta"),
             ("phi (degrees)", "textCtrlMagPhi", "phi"),
             ("corrLength (Å)", "textCtrlMagCorrLength", "xi"),
         )
-        for label, name, _ in self._magneticControls:
+        for label, name, _ in self._magneticParameterControls:
             static = wx.StaticText(self, wx.ID_ANY, label)
             setattr(self, "label" + name.replace("textCtrl", ""), static)
             grid_sizer_magnetic.Add(static, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.ALL, 5)
@@ -340,7 +340,7 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
             "textCtrlGamma",
         )
         self._setNumericTextCtrlSizes()
-        for _, name, _ in self._magneticControls:
+        for _, name, _ in self._magneticParameterControls:
             getattr(self, name).SetToolTip("Magnetic structure refinement parameter")
         self._molecularTextCtrls = (
             "textCtrlMoleculeAtoms",
@@ -413,7 +413,7 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
 
     def refresh(self):
         """Refreshes widgets on the panel."""
-        self._refreshMolecularControls()
+        self._refreshPhaseModeControls()
         phasepanelutils.refreshTextCtrls(self)
         pairs = self.structure.getSelectedPairs()
         self.textCtrlIncludedPairs.SetValue(pairs)
@@ -446,12 +446,12 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
             getattr(self, name).SetToolTip(tip)
         return
 
-    def _refreshMolecularControls(self):
-        """Refresh molecular phase title and keep legacy molecular row hidden."""
-        molecular = bool(self.structure and self.structure.hasMolecularMode())
+    def _refreshPhaseModeControls(self):
+        """Show the controls belonging to the current phase PDF mode."""
         magnetic = bool(
             self.structure and getattr(self.structure.owner, "hasMagneticMode", lambda: False)()
         )
+        molecular = bool(self.structure and self.structure.hasMolecularMode() and not magnetic)
         title = "Molecular Phase Configuration" if molecular else "Magnetic Phase Configuration" if magnetic else "Phase Configuration"
         self.labelPanelName.SetLabel(title)
         self.sizerMolecularParameters.ShowItems(False)
@@ -462,7 +462,7 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
 
     def _refreshMolecularAtomColumns(self):
         """Populate molecular atom membership and U columns."""
-        if not self.structure or not self.structure.hasMolecularMode():
+        if not self._isMolecularPdfPhase():
             return
         order = self._molecularDisplayOrder()
         molecule_rows = {order.index(i) for i in self.structure.getMoleculeAtomIndices()}
@@ -507,9 +507,16 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
 
     def _molecularDisplayOrder(self):
         """Return row-to-structure indices for the molecular table."""
-        if not self.structure or not self.structure.hasMolecularMode():
+        if not self._isMolecularPdfPhase():
             return list(range(len(self.structure or [])))
         return sorted(range(len(self.structure)), key=lambda i: (self.structure[i].element, i))
+
+    def _isMolecularPdfPhase(self):
+        """Return whether this phase uses Molecular PDF controls."""
+        magnetic_fit = bool(
+            self.structure and getattr(self.structure.owner, "hasMagneticMode", lambda: False)()
+        )
+        return bool(self.structure and self.structure.hasMolecularMode() and not magnetic_fit)
 
     def _molecularUVarName(self, col):
         """Map a molecular U column to its parameter name."""
@@ -565,7 +572,7 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
 
     def _restrictMolecularADPCells(self):
         """Mark molecule-atom ADPs as read-only in molecular PDF mode."""
-        if not self.structure or not self.structure.hasMolecularMode():
+        if not self._isMolecularPdfPhase():
             return
         molecule_rows = set(self.structure.getMoleculeAtomIndices())
         for row in molecule_rows:
@@ -635,7 +642,7 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         if not self.mainFrame or self.structure is None:
             return
 
-        atom_index = self._molecularDisplayOrder()[i] if self.structure.hasMolecularMode() else i
+        atom_index = self._molecularDisplayOrder()[i] if self._isMolecularPdfPhase() else i
         if self._isMolecularAtomColumn(j):
             return self._applyMolecularAtomCellChange(atom_index, j, value)
         if self._isMagneticAtomColumn(j):
@@ -686,7 +693,7 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         """Return True for molecular atom table columns."""
         return bool(
             self.structure
-            and self.structure.hasMolecularMode()
+            and self._isMolecularPdfPhase()
             and col in (self.MOLECULE_COL, self.UINTRA_COL, self.UINTER_COL)
         )
 
@@ -799,7 +806,7 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         if value != self._focusedText:
             self.structure.setMoleculeAtoms(value)
             self.mainFrame.needsSave()
-            self._refreshMolecularControls()
+            self._refreshPhaseModeControls()
         self._focusedText = None
         event.Skip()
         return
@@ -821,7 +828,7 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
             else:
                 self.constraints.pop(key, None)
             self.mainFrame.needsSave()
-            self._refreshMolecularControls()
+            self._refreshPhaseModeControls()
         self._focusedText = None
         event.Skip()
         return
