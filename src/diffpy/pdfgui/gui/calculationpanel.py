@@ -79,6 +79,18 @@ class CalculationPanel(wx.Panel, PDFPanel):
         self.radioBoxPctype.SetSelection(0)
         outerSizer.Add(self.radioBoxPctype, 0, wx.ALL, 5)
 
+        self.radioBoxMPDFType = wx.RadioBox(
+            self,
+            wx.ID_ANY,
+            "Magnetic PDF",
+            choices=["Unnormalized D(r)", "Normalized f(r)"],
+            majorDimension=2,
+            style=wx.RA_SPECIFY_COLS,
+        )
+        self.radioBoxMPDFType.SetSelection(0)
+        self.radioBoxMPDFType.Hide()
+        outerSizer.Add(self.radioBoxMPDFType, 0, wx.ALL, 5)
+
         grid_sizer_1 = wx.FlexGridSizer(4, 6, 5, 10)
         outerSizer.Add(grid_sizer_1, 0, wx.ALL | wx.EXPAND, 5)
 
@@ -165,6 +177,7 @@ class CalculationPanel(wx.Panel, PDFPanel):
 
         self.Bind(wx.EVT_RADIOBOX, self.onStype, self.radioBoxStype)
         self.Bind(wx.EVT_RADIOBOX, self.onPctype, self.radioBoxPctype)
+        self.Bind(wx.EVT_RADIOBOX, self.onMPDFType, self.radioBoxMPDFType)
         # end wxGlade
         self.__customProperties()
 
@@ -227,6 +240,13 @@ class CalculationPanel(wx.Panel, PDFPanel):
     def setConfigurationData(self):
         """Set the data in the panel."""
         if self.calculation:
+            magnetic = getattr(self.calculation.owner, "hasMagneticMode", lambda: False)()
+            self.radioBoxMPDFType.Show(magnetic)
+            self.radioBoxMPDFType.SetSelection(1 if self.calculation.mpdf_normalized else 0)
+            self.radioBoxStype.Show(not magnetic)
+            self.radioBoxPctype.Show(not magnetic)
+            for name in ("labelQdamp", "textCtrlQdamp", "labelQbroad", "textCtrlQbroad"):
+                getattr(self, name).Show(not magnetic)
             stype = self.calculation.stype
 
             if stype == "N":
@@ -253,6 +273,7 @@ class CalculationPanel(wx.Panel, PDFPanel):
                 textCtrl.SetValue(str(value))
             else:
                 textCtrl.SetValue("0.0")
+        self.Layout()
         return
 
     def __coerseText(self, value):
@@ -273,6 +294,12 @@ class CalculationPanel(wx.Panel, PDFPanel):
     def onPctype(self, event):
         value = event.GetInt()
         self.calculation.pctype = self.pctypeMap[value]
+        self.mainFrame.needsSave()
+        return
+
+    def onMPDFType(self, event):
+        """Select normalized or unnormalized magnetic PDF output."""
+        self.calculation.mpdf_normalized = event.GetInt() == 1
         self.mainFrame.needsSave()
         return
 

@@ -181,6 +181,12 @@ class PDFGuiControl:
         fitting.setMolecularMode(True)
         return fitting
 
+    def newMagneticFitting(self, name, position=None):
+        """Insert a new magnetic PDF fitting."""
+        fitting = self.newFitting(name, position)
+        fitting.setMagneticMode(True)
+        return fitting
+
     def newCalculation(self, targetID, name, position=None):
         """Insert a new instance of Calculation to a Fitting.
 

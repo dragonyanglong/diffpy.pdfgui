@@ -330,7 +330,7 @@ class FitTree(wx.TreeCtrl):
             raise FitTreeError(message)
         return
 
-    def AddFit(self, fitname="Fit 1", cdata=None, paste=False, molecular=False):
+    def AddFit(self, fitname="Fit 1", cdata=None, paste=False, molecular=False, magnetic=False):
         """Append a new fit tree to the end of the current fits.
 
         fitname     --  The name of the fit. This is incremented if it already
@@ -358,6 +358,8 @@ class FitTree(wx.TreeCtrl):
             if cdata is None:
                 if molecular:
                     cdata = self.control.newMolecularFitting(fitname, pos)
+                elif magnetic:
+                    cdata = self.control.newMagneticFitting(fitname, pos)
                 else:
                     cdata = self.control.newFitting(fitname, pos)
             elif paste:

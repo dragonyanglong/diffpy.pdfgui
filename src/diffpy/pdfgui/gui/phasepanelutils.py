@@ -39,6 +39,7 @@ ATOM_GRID_LABELS = [
 ]
 
 MOLECULAR_ATOM_GRID_LABELS = ATOM_GRID_LABELS + ["molecule", "Uintra", "Uinter"]
+MAGNETIC_ATOM_GRID_LABELS = ATOM_GRID_LABELS + ["magnetic", "ion"]
 
 
 def float2str(x):
@@ -53,6 +54,8 @@ def atomGridLabels(panel):
     """Return atom grid labels for the current panel structure."""
     if panel.structure is not None and panel.structure.hasMolecularMode():
         return MOLECULAR_ATOM_GRID_LABELS
+    if panel.structure is not None and getattr(panel.structure.owner, "hasMagneticMode", lambda: False)():
+        return MAGNETIC_ATOM_GRID_LABELS
     return ATOM_GRID_LABELS
 
 

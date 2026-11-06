@@ -126,6 +126,8 @@ class Fitting(Organizer):
         """
         Organizer.__init__(self, name)
         self.molecular_mode = False
+        self.magnetic_mode = False
+        self.mpdf_normalized = False
 
         # Thread, status, and control variables
         self.thread = None
@@ -204,6 +206,8 @@ class Fitting(Organizer):
 
         Organizer.copy(self, other)
         other.molecular_mode = self.hasMolecularMode()
+        other.magnetic_mode = self.hasMagneticMode()
+        other.mpdf_normalized = getattr(self, "mpdf_normalized", False)
         other.parameters = copy.deepcopy(self.parameters)
         other.snapshots = copy.deepcopy(self.snapshots)
         other.res = copy.deepcopy(self.res)
@@ -219,6 +223,15 @@ class Fitting(Organizer):
     def hasMolecularMode(self):
         """Return True when this fit uses molecular PDF controls."""
         return bool(getattr(self, "molecular_mode", False))
+
+    def setMagneticMode(self, enabled):
+        """Enable or disable magnetic PDF fitting for this fit."""
+        self.magnetic_mode = bool(enabled)
+        return
+
+    def hasMagneticMode(self):
+        """Return True when this fit uses magnetic PDF calculations."""
+        return bool(getattr(self, "magnetic_mode", False))
 
     def load(self, z, subpath):
         """Load data from a zipped project file.
@@ -244,6 +257,10 @@ class Fitting(Organizer):
             self.rw, self.res = pickle.loads(z.read(subpath + "result"), encoding="latin1")
         if "molecular_mode" in rootDict:
             self.molecular_mode = z.read(subpath + "molecular_mode").decode("ascii").strip() == "1"
+        if "magnetic_mode" in rootDict:
+            self.magnetic_mode = z.read(subpath + "magnetic_mode").decode("ascii").strip() == "1"
+        if "mpdf_normalized" in rootDict:
+            self.mpdf_normalized = z.read(subpath + "mpdf_normalized").decode("ascii").strip() == "1"
 
         return Organizer.load(self, z, subpath)
 
@@ -264,6 +281,10 @@ class Fitting(Organizer):
             z.writestr(subpath + "steps", spkl)
         if self.hasMolecularMode():
             z.writestr(subpath + "molecular_mode", "1")
+        if self.hasMagneticMode():
+            z.writestr(subpath + "magnetic_mode", "1")
+            if self.mpdf_normalized:
+                z.writestr(subpath + "mpdf_normalized", "1")
         Organizer.save(self, z, subpath)
         return
 
@@ -520,7 +541,39 @@ class Fitting(Organizer):
             scale_name = "pscale_%i" % sidx
             contribution.newParameter(scale_name, struc.getvar("pscale"))
             phase_scale = getattr(contribution, scale_name)
-            if struc.hasMolecularMode():
+            if self.hasMagneticMode():
+                from diffpy.pdfgui.control.magneticpdf import calculate_mpdf
+
+                r, values = calculate_mpdf(
+                    struc.magnetic_source,
+                    dataset.fitrmin,
+                    dataset.fitrmax,
+                    dataset.fitrstep,
+                    normalized=self.mpdf_normalized,
+                    qmin=dataset.qmin,
+                    qmax=dataset.qmax,
+                    magnetic_ions=struc.magnetic_ions,
+                    magnetic_atoms=struc.magnetic_atoms,
+                )
+                function_name = "mpdf_%i_%i" % (didx, sidx)
+                value_array = numpy.asarray(values)
+                r_array = numpy.asarray(r)
+
+                def magnetic_pdf(rvalue, grid=r_array, curve=value_array):
+                    return numpy.interp(rvalue, grid, curve, left=0.0, right=0.0)
+
+                contribution.registerFunction(magnetic_pdf, name=function_name, argnames=["r"])
+                equation_terms.append("%s * %s(r)" % (scale_name, function_name))
+                generators.append(
+                    {
+                        "structure": struc,
+                        "generator": None,
+                        "phase_scale": phase_scale,
+                        "atom_map": [],
+                        "magnetic_curve": values,
+                    }
+                )
+            elif struc.hasMolecularMode():
                 molecular_term, molecular_generators = self._configureCMIMolecularPhase(
                     didx, sidx, dataset, struc, contribution, phase_scale
                 )
@@ -970,8 +1023,8 @@ class Fitting(Organizer):
         dataset.dGtrunc = list(profile.dy)
         dataset.crw = running
         first_generator = context["generators"][0]["generator"]
-        dataset.refined["qdamp"] = first_generator.qdamp.value
-        dataset.refined["qbroad"] = first_generator.qbroad.value
+        dataset.refined["qdamp"] = dataset.qdamp if first_generator is None else first_generator.qdamp.value
+        dataset.refined["qbroad"] = dataset.qbroad if first_generator is None else first_generator.qbroad.value
         dataset.refined["dscale"] = context["contribution"].scale.value
         for name, constraint in dataset.constraints.items():
             dataset.refined[name] = constraint.evalFormula(parvalues)
@@ -1509,14 +1562,20 @@ class Fitting(Organizer):
         molecular_u_applied = False
         for target in targets:
             generator = target["generator"]
-            lat = generator.phase.getLattice()
-            atoms = generator.phase.getScatterers()
             if key_ref == 'pscale':
                 scale_id = id(target["phase_scale"])
                 if scale_id not in constrained_phase_scales:
                     self.cmirecipe.constrain(target["phase_scale"], var_name)
                     constrained_phase_scales.add(scale_id)
-            elif key_ref == 'lat':
+                continue
+            if generator is None:
+                raise ControlValueError(
+                    "Magnetic fits currently support phase scale refinement; "
+                    "structure and peak-width constraints require an mPDF model parameter"
+                )
+            lat = generator.phase.getLattice()
+            atoms = generator.phase.getScatterers()
+            if key_ref == 'lat':
                 if key_arg == 1:
                     self.cmirecipe.constrain(lat.a, var_name)
                 elif key_arg == 2:
@@ -1655,10 +1714,16 @@ class Fitting(Organizer):
         for target in targets:
             if key_ref == 'qdamp':
                 for generator_context in target["generators"]:
-                    self.cmirecipe.constrain(generator_context["generator"].qdamp, var_name)
+                    generator = generator_context["generator"]
+                    if generator is None:
+                        raise ControlValueError("Magnetic mPDF peak width cannot be refined in this fit model")
+                    self.cmirecipe.constrain(generator.qdamp, var_name)
             elif key_ref == 'qbroad':
                 for generator_context in target["generators"]:
-                    self.cmirecipe.constrain(generator_context["generator"].qbroad, var_name)
+                    generator = generator_context["generator"]
+                    if generator is None:
+                        raise ControlValueError("Magnetic mPDF peak broadening cannot be refined in this fit model")
+                    self.cmirecipe.constrain(generator.qbroad, var_name)
             elif key_ref == 'dscale':
                 self.cmirecipe.constrain(target["contribution"].scale, var_name)
             else:

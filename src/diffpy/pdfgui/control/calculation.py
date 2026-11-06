@@ -27,6 +27,7 @@ from diffpy.pdfgui.control.molecularpdf import (
     structureWithIsotropicU,
     structureWithSelectedIsotropicU,
 )
+from diffpy.pdfgui.control.magneticpdf import calculate_mpdf
 from diffpy.pdfgui.control.pdfcomponent import PDFComponent
 from diffpy.pdfgui.control.pdffitsharp import apply_pdffit_sharpness
 from diffpy.pdfgui.utils import safeCPickleDumps
@@ -88,6 +89,7 @@ class Calculation(PDFComponent):
         self.dscale = 1.0
         self.cmiresults = None
         self.molecular_components = {}
+        self.mpdf_normalized = False
         return
 
     def _getStrId(self):
@@ -301,6 +303,29 @@ class Calculation(PDFComponent):
         # make sure parameters are initialized
         self.owner.updateParameters()
 
+        if getattr(self.owner, "hasMagneticMode", lambda: False)():
+            self.owner.applyParameters()
+            r_list = []
+            g_list = []
+            for struc in self.owner.strucs:
+                r, g = calculate_mpdf(
+                    struc.magnetic_source,
+                    self.rmin,
+                    self.rmax,
+                    self.rstep,
+                    normalized=self.mpdf_normalized,
+                    qmin=self.qmin,
+                    qmax=self.qmax,
+                    magnetic_ions=struc.magnetic_ions,
+                    magnetic_atoms=struc.magnetic_atoms,
+                )
+                r_list.append(r)
+                g_list.append(g * struc.getvar("pscale"))
+            self.rcalc = r_list[0].tolist()
+            self.Gcalc = numpy.sum(g_list, axis=0).tolist()
+            self.cmiresults = self._formatCMIResults()
+            return
+
         pc = self._newCalculator()
 
         # load structure and disable metadata using the nometa function
@@ -436,6 +461,7 @@ class Calculation(PDFComponent):
         self.qbroad = config.get("qbroad", config.get("qalp", 0.0))
         self.spdiameter = config.get("spdiameter")
         self.dscale = config["dscale"]
+        self.mpdf_normalized = config.get("mpdf_normalized", False)
         return
 
     def save(self, z, subpath):
@@ -458,6 +484,7 @@ class Calculation(PDFComponent):
             "qdamp": self.qdamp,
             "qbroad": self.qbroad,
             "dscale": self.dscale,
+            "mpdf_normalized": self.mpdf_normalized,
         }
         z.writestr(subpath + "config", safeCPickleDumps(config))
         return
@@ -489,6 +516,7 @@ class Calculation(PDFComponent):
             "qbroad",
             "dscale",
             "molecular_components",
+            "mpdf_normalized",
         )
         copy_attributes = ()
         for a in assign_attributes:
