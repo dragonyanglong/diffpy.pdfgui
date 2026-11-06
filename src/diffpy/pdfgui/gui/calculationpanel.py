@@ -245,8 +245,13 @@ class CalculationPanel(wx.Panel, PDFPanel):
             self.radioBoxMPDFType.SetSelection(1 if self.calculation.mpdf_normalized else 0)
             self.radioBoxStype.Show(not magnetic)
             self.radioBoxPctype.Show(not magnetic)
-            for name in ("labelQdamp", "textCtrlQdamp", "labelQbroad", "textCtrlQbroad"):
-                getattr(self, name).Show(not magnetic)
+            self.labelQdamp.Show(True)
+            self.textCtrlQdamp.Show(True)
+            self.labelQbroad.Show(not magnetic)
+            self.textCtrlQbroad.Show(not magnetic)
+            self.labelQdamp.SetToolTip(
+                "Qdamp controls magnetic PDF damping" if magnetic else "Qdamp controls PDF damping"
+            )
             stype = self.calculation.stype
 
             if stype == "N":
