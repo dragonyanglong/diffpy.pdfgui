@@ -21,6 +21,8 @@ import threading
 import time
 import copy
 
+import numpy
+
 from diffpy.pdfgui.control.controlerrors import ControlError, ControlStatusError, ControlValueError
 from diffpy.pdfgui.control.molecularpdf import (
     moleculeStructure,
