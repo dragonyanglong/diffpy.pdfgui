@@ -21,7 +21,7 @@ import threading
 import time
 import copy
 
-import numpy
+import numpy as np
 
 from diffpy.pdfgui.control.controlerrors import ControlError, ControlStatusError, ControlValueError
 from diffpy.pdfgui.control.molecularpdf import (
@@ -544,9 +544,10 @@ class Fitting(Organizer):
             contribution.newParameter(scale_name, struc.getvar("pscale"))
             phase_scale = getattr(contribution, scale_name)
             if self.hasMagneticMode():
-                from diffpy.pdfgui.control.magneticpdf import calculate_mpdf
+                from diffpy.pdfgui.control.magneticpdf import create_mpdf_model, rotate_spins_to_angles
 
-                r, values = calculate_mpdf(
+                magnetic_parameters = struc.magnetic_parameters
+                calculator, magstructure, initial_spins, normalized = create_mpdf_model(
                     struc.magnetic_source,
                     dataset.fitrmin,
                     dataset.fitrmax,
@@ -559,21 +560,45 @@ class Fitting(Organizer):
                     magnetic_atoms=struc.magnetic_atoms,
                 )
                 function_name = "mpdf_%i_%i" % (didx, sidx)
-                value_array = numpy.asarray(values)
-                r_array = numpy.asarray(r)
+                parameter_names = {
+                    key: "%s_%s_%i_%i" % (key, "mag", didx, sidx)
+                    for key in ("ordscale", "parascale", "theta", "phi", "xi")
+                }
 
-                def magnetic_pdf(rvalue, grid=r_array, curve=value_array):
-                    return numpy.interp(rvalue, grid, curve, left=0.0, right=0.0)
+                def magnetic_pdf(ordscale, parascale, theta, phi, xi, rvalue):
+                    calculator.ordScale = ordscale
+                    calculator.paraScale = parascale
+                    magstructure.corrLength = xi
+                    magstructure.spins[:] = rotate_spins_to_angles(initial_spins, theta, phi)
+                    rcalc, fcalc, dcalc = calculator.calc(both=True)
+                    curve = fcalc if normalized else dcalc
+                    return np.interp(rvalue, rcalc, curve, left=0.0, right=0.0)
 
-                contribution.registerFunction(magnetic_pdf, name=function_name, argnames=["r"])
-                equation_terms.append("%s * %s(r)" % (scale_name, function_name))
+                function_args = [parameter_names[key] for key in ("ordscale", "parascale", "theta", "phi", "xi")]
+                contribution.registerFunction(
+                    magnetic_pdf,
+                    name=function_name,
+                    argnames=function_args + ["r"],
+                )
+                for key, parameter_name in parameter_names.items():
+                    contribution.get(parameter_name).value = magnetic_parameters[key]
+                equation_terms.append(
+                    "%s * %s(%s, r)"
+                    % (scale_name, function_name, ", ".join(function_args))
+                )
                 generators.append(
                     {
                         "structure": struc,
                         "generator": None,
                         "phase_scale": phase_scale,
                         "atom_map": [],
-                        "magnetic_curve": values,
+                        "magnetic_calculator": calculator,
+                        "magnetic_structure": magstructure,
+                        "magnetic_initial_spins": initial_spins,
+                        "magnetic_parameters": {
+                            key: contribution.get(parameter_name)
+                            for key, parameter_name in parameter_names.items()
+                        },
                     }
                 )
             elif struc.hasMolecularMode():
@@ -1570,6 +1595,14 @@ class Fitting(Organizer):
                 if scale_id not in constrained_phase_scales:
                     self.cmirecipe.constrain(target["phase_scale"], var_name)
                     constrained_phase_scales.add(scale_id)
+                continue
+            if key_ref in ("ordscale", "parascale", "theta", "phi", "xi"):
+                magnetic_parameters = target.get("magnetic_parameters")
+                if magnetic_parameters is None or key_ref not in magnetic_parameters:
+                    raise ControlValueError(
+                        "Magnetic parameter %r is only available in a Magnetic Fit" % key_ref
+                    )
+                self.cmirecipe.constrain(magnetic_parameters[key_ref], var_name)
                 continue
             if generator is None:
                 raise ControlValueError(

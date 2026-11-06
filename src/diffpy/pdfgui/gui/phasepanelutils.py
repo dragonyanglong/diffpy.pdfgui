@@ -99,6 +99,8 @@ def refreshTextCtrls(panel):
         panel.textCtrlRcut.SetValue("")
         panel.textCtrlStepcut.SetValue("")
         panel.textCtrlSpdiameter.SetValue("")
+        for _, name, _ in getattr(panel, "_magneticControls", ()):
+            getattr(panel, name).SetValue("")
 
     else:
         # update panel with values from panel.structure
@@ -116,6 +118,9 @@ def refreshTextCtrls(panel):
         panel.textCtrlRcut.SetValue(float2str(panel.structure.pdffit["rcut"]))
         panel.textCtrlStepcut.SetValue(float2str(panel.structure.pdffit["stepcut"]))
         panel.textCtrlSpdiameter.SetValue(float2str(panel.structure.pdffit["spdiameter"]))
+        for _, name, parameter in getattr(panel, "_magneticControls", ()):
+            if hasattr(panel, name):
+                getattr(panel, name).SetValue(float2str(panel.structure.getvar(parameter)))
     return
 
 

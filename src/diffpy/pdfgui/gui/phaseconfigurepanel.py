@@ -183,6 +183,29 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         self.textCtrlStepcut = wx.TextCtrl(self, wx.ID_ANY, "", style=wx.TE_PROCESS_ENTER)
         grid_sizer_4.Add(self.textCtrlStepcut, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 0)
 
+        self.sizerMagneticParameters = wx.StaticBoxSizer(
+            wx.StaticBox(self, wx.ID_ANY, "Magnetic structure parameter"), wx.HORIZONTAL
+        )
+        sizerMain.Add(self.sizerMagneticParameters, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 5)
+        grid_sizer_magnetic = wx.FlexGridSizer(2, 6, 0, 0)
+        self.sizerMagneticParameters.Add(grid_sizer_magnetic, 1, wx.EXPAND, 0)
+        self._magneticControls = (
+            ("ordScale", "textCtrlOrdScale", "ordscale"),
+            ("paraScale", "textCtrlParaScale", "parascale"),
+            ("theta (degrees)", "textCtrlMagTheta", "theta"),
+            ("phi (degrees)", "textCtrlMagPhi", "phi"),
+            ("corrLength (Å)", "textCtrlMagCorrLength", "xi"),
+        )
+        for label, name, _ in self._magneticControls:
+            static = wx.StaticText(self, wx.ID_ANY, label)
+            setattr(self, "label" + name.replace("textCtrl", ""), static)
+            grid_sizer_magnetic.Add(static, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.ALL, 5)
+            control = wx.TextCtrl(self, wx.ID_ANY, "", style=wx.TE_PROCESS_ENTER)
+            setattr(self, name, control)
+            grid_sizer_magnetic.Add(control, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 0)
+        grid_sizer_magnetic.Add((20, 10), 0, 0, 0)
+        grid_sizer_magnetic.Add((20, 10), 0, 0, 0)
+
         self.sizerMolecularParameters = wx.StaticBoxSizer(wx.StaticBox(self, wx.ID_ANY, ""), wx.HORIZONTAL)
         sizerMain.Add(self.sizerMolecularParameters, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 5)
 
@@ -302,6 +325,11 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
             "textCtrlRcut": "rcut",
             "textCtrlStepcut": "stepcut",
             "textCtrlSpdiameter": "spdiameter",
+            "textCtrlOrdScale": "ordscale",
+            "textCtrlParaScale": "parascale",
+            "textCtrlMagTheta": "theta",
+            "textCtrlMagPhi": "phi",
+            "textCtrlMagCorrLength": "xi",
         }
         self.lLatticeTextCtrls = (
             "textCtrlA",
@@ -312,6 +340,8 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
             "textCtrlGamma",
         )
         self._setNumericTextCtrlSizes()
+        for _, name, _ in self._magneticControls:
+            getattr(self, name).SetToolTip("Magnetic structure refinement parameter")
         self._molecularTextCtrls = (
             "textCtrlMoleculeAtoms",
             "textCtrlUintra",
@@ -360,6 +390,8 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         # catch key events and apply them to the grid
         self.Bind(wx.EVT_KEY_DOWN, self.onKey)
         self.sizerMolecularParameters.ShowItems(False)
+        self.sizerMagneticParameters.ShowItems(False)
+        self.sizerMagneticParameters.GetStaticBox().Hide()
         return
 
     def _setNumericTextCtrlSizes(self):
@@ -423,6 +455,8 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         title = "Molecular Phase Configuration" if molecular else "Magnetic Phase Configuration" if magnetic else "Phase Configuration"
         self.labelPanelName.SetLabel(title)
         self.sizerMolecularParameters.ShowItems(False)
+        self.sizerMagneticParameters.ShowItems(magnetic)
+        self.sizerMagneticParameters.GetStaticBox().Show(magnetic)
         self.Layout()
         return
 
