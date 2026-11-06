@@ -549,7 +549,7 @@ class Fitting(Organizer):
                     dataset.fitrmin,
                     dataset.fitrmax,
                     dataset.fitrstep,
-                    normalized=self.mpdf_normalized,
+                    normalized=getattr(dataset, "mpdf_normalized", False),
                     qmin=dataset.qmin,
                     qmax=dataset.qmax,
                     qdamp=dataset.qdamp,

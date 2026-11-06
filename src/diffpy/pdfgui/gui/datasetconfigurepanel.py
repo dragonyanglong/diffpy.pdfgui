@@ -80,6 +80,19 @@ class DataSetConfigurePanel(wx.Panel, PDFPanel):
         self.radioBoxPctype.SetSelection(0)
         outerSizer.Add(self.radioBoxPctype, 0, wx.ALL, 5)
 
+        self.radioBoxMPDFType = wx.RadioBox(
+            self,
+            wx.ID_ANY,
+            "Magnetic PDF Type",
+            choices=["Unnormalized", "Normalized"],
+            majorDimension=2,
+            style=wx.RA_SPECIFY_COLS,
+        )
+        self.radioBoxMPDFType.SetMinSize((330, 43))
+        self.radioBoxMPDFType.SetSelection(0)
+        outerSizer.Add(self.radioBoxMPDFType, 0, wx.ALL, 5)
+        self.radioBoxMPDFType.Hide()
+
         self.radioBoxSampling = wx.RadioBox(
             self,
             wx.ID_ANY,
@@ -225,6 +238,7 @@ class DataSetConfigurePanel(wx.Panel, PDFPanel):
 
         self.Bind(wx.EVT_RADIOBOX, self.onStype, self.radioBoxStype)
         self.Bind(wx.EVT_RADIOBOX, self.onPctype, self.radioBoxPctype)
+        self.Bind(wx.EVT_RADIOBOX, self.onMPDFType, self.radioBoxMPDFType)
         self.Bind(wx.EVT_RADIOBOX, self.onSampling, self.radioBoxSampling)
         # end wxGlade
         self.__customProperties()
@@ -327,6 +341,10 @@ class DataSetConfigurePanel(wx.Panel, PDFPanel):
         if not self.configuration:
             return
 
+        magnetic = getattr(self.configuration.owner, "hasMagneticMode", lambda: False)()
+        self.radioBoxMPDFType.Show(magnetic)
+        self.radioBoxMPDFType.SetSelection(1 if self.configuration.mpdf_normalized else 0)
+
         stype = self.configuration.stype
 
         if stype == "N":
@@ -378,6 +396,7 @@ class DataSetConfigurePanel(wx.Panel, PDFPanel):
 
         # Make sure the sampling info is consistent
         self.onSampling(None)
+        self.Layout()
         return
 
     def restrictConstrainedParameters(self):
@@ -440,6 +459,12 @@ class DataSetConfigurePanel(wx.Panel, PDFPanel):
         """Record the user's selection for pctype."""
         value = event.GetInt()
         self.configuration.pctype = self.pctypeMap[value]
+        self.mainFrame.needsSave()
+        return
+
+    def onMPDFType(self, event):
+        """Store the selected normalized or unnormalized mPDF for this data set."""
+        self.configuration.mpdf_normalized = event.GetInt() == 1
         self.mainFrame.needsSave()
         return
 

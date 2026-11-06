@@ -82,8 +82,8 @@ class CalculationPanel(wx.Panel, PDFPanel):
         self.radioBoxMPDFType = wx.RadioBox(
             self,
             wx.ID_ANY,
-            "Magnetic PDF",
-            choices=["Unnormalized D(r)", "Normalized f(r)"],
+            "Magnetic PDF Type",
+            choices=["Unnormalized", "Normalized"],
             majorDimension=2,
             style=wx.RA_SPECIFY_COLS,
         )

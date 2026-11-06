@@ -73,6 +73,7 @@ class FitDataSet(PDFDataSet):
         "fitrmin",
         "fitrmax",
         "fitrstep",
+        "mpdf_normalized",
         "initial",
         "refined",
     ]
@@ -84,6 +85,7 @@ class FitDataSet(PDFDataSet):
         """
         self.initial = {}
         self.refined = {}
+        self.mpdf_normalized = False
         PDFDataSet.__init__(self, name)
         self.clear()
         return
@@ -450,6 +452,7 @@ class FitDataSet(PDFDataSet):
             other._fitrmax = self._fitrmax
             other._fitrstep = self._fitrstep
             other._rcalc_changed = self._rcalc_changed
+            other.mpdf_normalized = getattr(self, "mpdf_normalized", False)
             # copied attributes
             other.constraints = copy.deepcopy(self.constraints)
             other.initial = copy.deepcopy(self.initial)

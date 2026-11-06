@@ -62,18 +62,6 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         sizerPanelName = wx.StaticBoxSizer(wx.StaticBox(self, wx.ID_ANY, ""), wx.HORIZONTAL)
         sizerMain.Add(sizerPanelName, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 5)
 
-        self.radioBoxMPDFType = wx.RadioBox(
-            self,
-            wx.ID_ANY,
-            "Magnetic PDF for fitting",
-            choices=["Unnormalized D(r)", "Normalized f(r)"],
-            majorDimension=2,
-            style=wx.RA_SPECIFY_COLS,
-        )
-        sizerMain.Add(self.radioBoxMPDFType, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 5)
-        self.radioBoxMPDFType.Hide()
-        self.Bind(wx.EVT_RADIOBOX, self.onMPDFType, self.radioBoxMPDFType)
-
         self.labelPanelName = wx.StaticText(self, wx.ID_ANY, "Phase Configuration")
         self.labelPanelName.SetFont(
             wx.Font(
@@ -432,20 +420,10 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         magnetic = bool(
             self.structure and getattr(self.structure.owner, "hasMagneticMode", lambda: False)()
         )
-        self.radioBoxMPDFType.Show(magnetic)
-        if magnetic:
-            self.radioBoxMPDFType.SetSelection(1 if self.structure.owner.mpdf_normalized else 0)
         title = "Molecular Phase Configuration" if molecular else "Magnetic Phase Configuration" if magnetic else "Phase Configuration"
         self.labelPanelName.SetLabel(title)
         self.sizerMolecularParameters.ShowItems(False)
         self.Layout()
-        return
-
-    def onMPDFType(self, event):
-        """Select normalized or unnormalized mPDF for Magnetic Fit."""
-        if self.structure is not None:
-            self.structure.owner.mpdf_normalized = event.GetInt() == 1
-            self.mainFrame.needsSave()
         return
 
     def _refreshMolecularAtomColumns(self):
