@@ -88,7 +88,7 @@ class FitStructure(PDFStructure):
             "parascale": 20.0,
             "theta": 90.0,
             "phi": 0.0,
-            "xi": 100.0,
+            "xi": 0.0,
         }
         self.initial.pdffit["uintra"] = 0.001
         self.initial.pdffit["uinter"] = 0.01
@@ -117,7 +117,7 @@ class FitStructure(PDFStructure):
             "parascale": 20.0,
             "theta": 90.0,
             "phi": 0.0,
-            "xi": 100.0,
+            "xi": 0.0,
         }
         if not hasattr(self, "magnetic_pdf_parameters"):
             self.magnetic_pdf_parameters = getattr(self, "magnetic_parameters", defaults)

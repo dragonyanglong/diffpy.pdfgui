@@ -169,6 +169,34 @@ class PhaseConstraintsPanel(wx.Panel, PDFPanel):
         self.textCtrlStepcut = wx.TextCtrl(self, wx.ID_ANY, "", style=wx.TE_PROCESS_ENTER | wx.TE_READONLY)
         grid_sizer_4.Add(self.textCtrlStepcut, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 0)
 
+        self.sizerMagneticParameters = wx.StaticBoxSizer(
+            wx.StaticBox(self, wx.ID_ANY, ""), wx.HORIZONTAL
+        )
+        sizerMain.Add(self.sizerMagneticParameters, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 5)
+        grid_sizer_magnetic = wx.FlexGridSizer(2, 6, 0, 0)
+        self.sizerMagneticParameters.Add(grid_sizer_magnetic, 1, wx.EXPAND, 0)
+        self._magneticConstraintControls = (
+            ("ordScale", "textCtrlOrdScaleConstraint", "ordscale"),
+            ("paraScale", "textCtrlParaScaleConstraint", "parascale"),
+            ("theta (degrees)", "textCtrlMagThetaConstraint", "theta"),
+            ("phi (degrees)", "textCtrlMagPhiConstraint", "phi"),
+            ("corrLength (Å)", "textCtrlMagCorrLengthConstraint", "xi"),
+        )
+        for label, name, _ in self._magneticConstraintControls:
+            grid_sizer_magnetic.Add(
+                wx.StaticText(self, wx.ID_ANY, label),
+                0,
+                wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.ALL,
+                5,
+            )
+            control = wx.TextCtrl(self, wx.ID_ANY, "", style=wx.TE_PROCESS_ENTER)
+            setattr(self, name, control)
+            grid_sizer_magnetic.Add(control, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 0)
+        grid_sizer_magnetic.Add((20, 10), 0, 0, 0)
+        grid_sizer_magnetic.Add((20, 10), 0, 0, 0)
+        self.sizerMagneticParameters.ShowItems(False)
+        self.sizerMagneticParameters.GetStaticBox().Hide()
+
         sizerAtoms = wx.StaticBoxSizer(wx.StaticBox(self, wx.ID_ANY, ""), wx.VERTICAL)
         sizerMain.Add(sizerAtoms, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 5)
 
@@ -235,6 +263,7 @@ class PhaseConstraintsPanel(wx.Panel, PDFPanel):
             "textCtrlSratio",
             "textCtrlSpdiameter",
         ]
+        self._textctrls.extend(name for _, name, _ in self._magneticConstraintControls)
         self._numericTextCtrls = self._textctrls + [
             "textCtrlRcut",
             "textCtrlStepcut",
@@ -277,8 +306,12 @@ class PhaseConstraintsPanel(wx.Panel, PDFPanel):
             "sratio",
             "spdiameter",
         ]
+        self.lConstraints.extend(parameter for _, _, parameter in self._magneticConstraintControls)
         textCtrlIds = [getattr(self, n).GetId() for n in self._textctrls]
         self._id2varname = dict(zip(textCtrlIds, self.lConstraints))
+
+        for _, name, _ in self._magneticConstraintControls:
+            getattr(self, name).SetToolTip("Magnetic PDF fit constraint")
 
         # Define tooltips.
         self.setToolTips(tooltips.phasepanel)
@@ -327,6 +360,12 @@ class PhaseConstraintsPanel(wx.Panel, PDFPanel):
             raise ValueError("structure is not defined.")
 
         self.refreshTextCtrls()
+        magnetic_fit = bool(
+            getattr(self.structure.owner, "hasMagneticMode", lambda: False)()
+        )
+        self.sizerMagneticParameters.ShowItems(magnetic_fit)
+        self.sizerMagneticParameters.GetStaticBox().Show(magnetic_fit)
+        self.Layout()
 
         # # update the grid ###
         natoms = len(self.structure)

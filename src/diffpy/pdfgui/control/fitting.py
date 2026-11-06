@@ -580,7 +580,7 @@ class Fitting(Organizer):
                 def magnetic_pdf(ordscale, parascale, theta, phi, xi, rvalue):
                     magnetic_calculator.ordScale = ordscale
                     magnetic_calculator.paraScale = parascale
-                    magnetic_structure.corrLength = xi
+                    magnetic_structure.corrLength = xi if xi > 0 else 0.0
                     magnetic_structure.spins[:] = rotate_spins_to_angles(
                         magnetic_initial_spins, theta, phi
                     )

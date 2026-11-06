@@ -184,7 +184,7 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         grid_sizer_4.Add(self.textCtrlStepcut, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 0)
 
         self.sizerMagneticParameters = wx.StaticBoxSizer(
-            wx.StaticBox(self, wx.ID_ANY, "Magnetic structure parameter"), wx.HORIZONTAL
+            wx.StaticBox(self, wx.ID_ANY, ""), wx.HORIZONTAL
         )
         sizerMain.Add(self.sizerMagneticParameters, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 5)
         grid_sizer_magnetic = wx.FlexGridSizer(2, 6, 0, 0)
