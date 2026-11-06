@@ -81,11 +81,13 @@ class FitTree(wx.TreeCtrl):
         phasebmp = wx.Bitmap(iconpath("phaseitem.png"))
         fitbmp = wx.Bitmap(iconpath("fititem.png"))
         molecularfitbmp = wx.Bitmap(iconpath("molecularfit.png"))
+        magneticfitbmp = wx.Bitmap(iconpath("magneticfit.png"))
         calcbmp = wx.Bitmap(iconpath("calculationitem.png"))
         isz = (16, 16)
         il = wx.ImageList(isz[0], isz[1])
         self.fitbmid = il.Add(fitbmp)
         self.molecularfitbmid = il.Add(molecularfitbmp)
+        self.magneticfitbmid = il.Add(magneticfitbmp)
         self.dtsbmid = il.Add(datasetbmp)
         self.phabmid = il.Add(phasebmp)
         self.clcbmid = il.Add(calcbmp)
@@ -349,7 +351,7 @@ class FitTree(wx.TreeCtrl):
 
         newfit = self.AppendItem(self.root, fitname)
         self.SetNodeType(newfit, "fit")
-        image = self.molecularfitbmid if molecular else self.fitbmid
+        image = self.magneticfitbmid if magnetic else self.molecularfitbmid if molecular else self.fitbmid
         self.SetItemImage(newfit, image, wx.TreeItemIcon_Normal)
         pos = self.GetPositionInSubtree(newfit)
 
@@ -367,6 +369,8 @@ class FitTree(wx.TreeCtrl):
             self.SetControlData(newfit, cdata)
             if getattr(cdata, "hasMolecularMode", lambda: False)():
                 self.SetItemImage(newfit, self.molecularfitbmid, wx.TreeItemIcon_Normal)
+            elif getattr(cdata, "hasMagneticMode", lambda: False)():
+                self.SetItemImage(newfit, self.magneticfitbmid, wx.TreeItemIcon_Normal)
             return newfit
         except Exception:
             self.Delete(newfit)

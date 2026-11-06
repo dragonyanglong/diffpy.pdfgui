@@ -18,6 +18,7 @@ parameters."""
 import copy
 import os
 import re
+from types import SimpleNamespace
 
 import numpy
 
@@ -181,7 +182,16 @@ class FitStructure(PDFStructure):
         Return instance of StructureParser used to load the data.
         See Structure.read() for more info.
         """
-        p = PDFStructure.read(self, filename, format)
+        if str(format).lower() == "mcif" or str(filename).lower().endswith(".mcif"):
+            from diffpy.mpdf import create_from_mcif
+
+            magnetic_structure = create_from_mcif(filename, rmaxAtoms=1)
+            source_structure = magnetic_structure.struc
+            self.lattice = copy.deepcopy(source_structure.lattice)
+            self[:] = copy.deepcopy(source_structure[:])
+            p = SimpleNamespace(format="mcif")
+        else:
+            p = PDFStructure.read(self, filename, format)
         self.magnetic_source = os.path.abspath(filename)
         # update data only after successful reading
         self._update_custom_spacegroup(p)

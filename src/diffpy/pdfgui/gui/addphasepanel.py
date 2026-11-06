@@ -163,7 +163,9 @@ class AddPhasePanel(wx.Panel, PDFPanel):
         matchstring = "|".join(
             (
                 "Structure file",
-                "*.cif;*CIF;*.stru;*.STRU;*.pdb;*.PDB;*.xyz;*.XYZ",
+                "*.mcif;*.MCIF;*.cif;*.CIF;*.stru;*.STRU;*.pdb;*.PDB;*.xyz;*.XYZ",
+                "Magnetic CIF (*.mcif)",
+                "*.mcif;*.MCIF",
                 "Crystallographic Information File (*.cif)",
                 "*.cif;*.CIF",
                 "PDFfit structure files (*.stru)",

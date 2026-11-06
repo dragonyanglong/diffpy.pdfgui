@@ -316,6 +316,7 @@ class Calculation(PDFComponent):
                     normalized=self.mpdf_normalized,
                     qmin=self.qmin,
                     qmax=self.qmax,
+                    qdamp=self.qdamp,
                     magnetic_ions=struc.magnetic_ions,
                     magnetic_atoms=struc.magnetic_atoms,
                 )

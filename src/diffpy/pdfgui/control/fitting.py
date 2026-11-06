@@ -552,6 +552,7 @@ class Fitting(Organizer):
                     normalized=self.mpdf_normalized,
                     qmin=dataset.qmin,
                     qmax=dataset.qmax,
+                    qdamp=dataset.qdamp,
                     magnetic_ions=struc.magnetic_ions,
                     magnetic_atoms=struc.magnetic_atoms,
                 )

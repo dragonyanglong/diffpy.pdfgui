@@ -511,7 +511,7 @@ class MainFrame(wx.Frame):
             self.fitsMenu, self.newMolecularFitId, "New Molecular Fit", "", wx.ITEM_NORMAL
         )
         self.fitsMenu.Append(self.newMolecularFitItem)
-        self.fitsMenu.Append(self.newMagneticFitId, "Magnetic Fit")
+        self.fitsMenu.Append(self.newMagneticFitId, "New Magnetic Fit")
         self.fitsMenu.AppendSeparator()
         self.runFitItem = wx.MenuItem(self.fitsMenu, self.runFitId, "&Run Selected Fits", "", wx.ITEM_NORMAL)
         self.fitsMenu.Append(self.runFitItem)
@@ -1364,7 +1364,7 @@ class MainFrame(wx.Frame):
             menu = wx.Menu()
             menu.Append(self.newFitId, "New Fit")
             menu.Append(self.newMolecularFitId, "New Molecular Fit")
-            menu.Append(self.newMagneticFitId, "Magnetic Fit")
+            menu.Append(self.newMagneticFitId, "New Magnetic Fit")
             menu.AppendSeparator()
             menu.Append(self.copyId, "Copy")
             menu.Append(self.pasteId, "Paste")
