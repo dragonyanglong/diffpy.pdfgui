@@ -184,11 +184,16 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         grid_sizer_4.Add(self.textCtrlStepcut, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 0)
 
         self.sizerMagneticParameters = wx.StaticBoxSizer(
-            wx.StaticBox(self, wx.ID_ANY, ""), wx.HORIZONTAL
+            wx.StaticBox(self, wx.ID_ANY, ""), wx.VERTICAL
         )
         sizerMain.Add(self.sizerMagneticParameters, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 5)
+        magnetic_box = self.sizerMagneticParameters.GetStaticBox()
+        self.checkBoxMagnetic = wx.CheckBox(magnetic_box, label="Magnetic")
+        self.sizerMagneticParameters.Add(self.checkBoxMagnetic, 0, wx.ALL, 5)
+        self.checkBoxMagnetic.Bind(wx.EVT_CHECKBOX, self._onMagneticParametersToggle)
         grid_sizer_magnetic = wx.FlexGridSizer(2, 6, 0, 0)
-        self.sizerMagneticParameters.Add(grid_sizer_magnetic, 1, wx.EXPAND, 0)
+        self.magneticParameterGrid = grid_sizer_magnetic
+        self.sizerMagneticParameters.Add(grid_sizer_magnetic, 0, wx.EXPAND)
         self._magneticParameterControls = (
             ("ordScale", "textCtrlOrdScale", "ordscale"),
             ("paraScale", "textCtrlParaScale", "parascale"),
@@ -197,10 +202,10 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
             ("corrLength (Å)", "textCtrlMagCorrLength", "xi"),
         )
         for label, name, _ in self._magneticParameterControls:
-            static = wx.StaticText(self, wx.ID_ANY, label)
+            static = wx.StaticText(magnetic_box, wx.ID_ANY, label)
             setattr(self, "label" + name.replace("textCtrl", ""), static)
             grid_sizer_magnetic.Add(static, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.ALL, 5)
-            control = wx.TextCtrl(self, wx.ID_ANY, "", style=wx.TE_PROCESS_ENTER)
+            control = wx.TextCtrl(magnetic_box, wx.ID_ANY, "", style=wx.TE_PROCESS_ENTER)
             setattr(self, name, control)
             grid_sizer_magnetic.Add(control, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 0)
         grid_sizer_magnetic.Add((20, 10), 0, 0, 0)
@@ -455,10 +460,18 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         title = "Molecular Phase Configuration" if molecular else "Magnetic Phase Configuration" if magnetic else "Phase Configuration"
         self.labelPanelName.SetLabel(title)
         self.sizerMolecularParameters.ShowItems(False)
-        self.sizerMagneticParameters.ShowItems(magnetic)
+        self.checkBoxMagnetic.Show(magnetic)
+        self.sizerMagneticParameters.Show(
+            self.magneticParameterGrid, magnetic and self.checkBoxMagnetic.GetValue()
+        )
         self.sizerMagneticParameters.GetStaticBox().Show(magnetic)
         self.Layout()
         return
+
+    def _onMagneticParametersToggle(self, event):
+        """Expand or collapse the magnetic parameter fields."""
+        self.sizerMagneticParameters.Show(self.magneticParameterGrid, event.IsChecked())
+        self.Layout()
 
     def _refreshMolecularAtomColumns(self):
         """Populate molecular atom membership and U columns."""
