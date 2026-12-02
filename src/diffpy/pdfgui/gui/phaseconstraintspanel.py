@@ -173,27 +173,12 @@ class PhaseConstraintsPanel(wx.Panel, PDFPanel):
             wx.StaticBox(self, wx.ID_ANY, ""), wx.HORIZONTAL
         )
         sizerMain.Add(self.sizerMagneticParameters, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 5)
-        grid_sizer_magnetic = wx.FlexGridSizer(2, 6, 0, 0)
+        grid_sizer_magnetic = wx.GridBagSizer()
         self.sizerMagneticParameters.Add(grid_sizer_magnetic, 1, wx.EXPAND, 0)
-        self._magneticConstraintControls = (
-            ("ordScale", "textCtrlOrdScaleConstraint", "ordscale"),
-            ("paraScale", "textCtrlParaScaleConstraint", "parascale"),
-            ("theta (degrees)", "textCtrlMagThetaConstraint", "theta"),
-            ("phi (degrees)", "textCtrlMagPhiConstraint", "phi"),
-            ("corrLength (Å)", "textCtrlMagCorrLengthConstraint", "xi"),
+        self._magneticConstraintControls = phasepanelutils.addMagneticParameterControls(
+            self, self.sizerMagneticParameters.GetStaticBox(), grid_sizer_magnetic,
+            suffix="Constraint",
         )
-        for label, name, _ in self._magneticConstraintControls:
-            grid_sizer_magnetic.Add(
-                wx.StaticText(self, wx.ID_ANY, label),
-                0,
-                wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.ALL,
-                5,
-            )
-            control = wx.TextCtrl(self, wx.ID_ANY, "", style=wx.TE_PROCESS_ENTER)
-            setattr(self, name, control)
-            grid_sizer_magnetic.Add(control, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 0)
-        grid_sizer_magnetic.Add((20, 10), 0, 0, 0)
-        grid_sizer_magnetic.Add((20, 10), 0, 0, 0)
         self.sizerMagneticParameters.ShowItems(False)
         self.sizerMagneticParameters.GetStaticBox().Hide()
 
@@ -310,8 +295,17 @@ class PhaseConstraintsPanel(wx.Panel, PDFPanel):
         textCtrlIds = [getattr(self, n).GetId() for n in self._textctrls]
         self._id2varname = dict(zip(textCtrlIds, self.lConstraints))
 
-        for _, name, _ in self._magneticConstraintControls:
-            getattr(self, name).SetToolTip("Magnetic PDF fit constraint")
+        for label, name, key in self._magneticConstraintControls:
+            control = getattr(self, name)
+            tip = "Magnetic PDF fit constraint"
+            if label == "kvector":
+                control.SetMinSize((60, -1))
+                tip = f"Constraint for {key} in reciprocal coordinates of the atomic cell"
+            elif key == "parascale":
+                tip = "Paramagnetic scale constraint for Unnormalized magnetic PDF"
+            elif key == "umagiso":
+                tip = "Constraint for the phase's isotropic magnetic PDF peak width in Å²"
+            control.SetToolTip(tip)
 
         # Define tooltips.
         self.setToolTips(tooltips.phasepanel)
@@ -365,6 +359,9 @@ class PhaseConstraintsPanel(wx.Panel, PDFPanel):
         )
         self.sizerMagneticParameters.ShowItems(magnetic_fit)
         self.sizerMagneticParameters.GetStaticBox().Show(magnetic_fit)
+        self.textCtrlParaScaleConstraint.Enable(
+            not magnetic_fit or self.structure.usesMagneticParaScale()
+        )
         self.Layout()
 
         # # update the grid ###
@@ -387,6 +384,10 @@ class PhaseConstraintsPanel(wx.Panel, PDFPanel):
 
         # update constraints
         bareAtomVarColumn = dict(zip(self.lAtomConstraints, range(1, 1 + len(self.lAtomConstraints))))
+        if magnetic_fit:
+            bareAtomVarColumn.update(
+                (name, col) for col, name in phasepanelutils.MAGNETIC_MOMENT_COLUMNS.items()
+            )
         avpat = re.compile(r"(\w+)\((\d+)\)$")
         for var, con in self.constraints.items():
             m = avpat.match(var)
@@ -400,10 +401,22 @@ class PhaseConstraintsPanel(wx.Panel, PDFPanel):
             if not 0 <= row < natoms:
                 emsg = "Invalid variable index for %r" % var
                 raise ControlValueError(emsg)
-            self.gridAtoms.SetCellValue(row, column, con.formula)
-            barevar = re.sub(r"\(\d+\)$", "", var)
-            if barevar not in bareAtomVarColumn:
-                continue
+            if column not in phasepanelutils.MAGNETIC_MOMENT_COLUMNS or self.structure.hasMagneticMoment(row + 1):
+                self.gridAtoms.SetCellValue(row, column, con.formula)
+
+        if magnetic_fit:
+            gray = wx.SystemSettings.GetColour(wx.SYS_COLOUR_GRAYTEXT)
+            for row in range(natoms):
+                index = row + 1
+                for col in (11, 12):
+                    self.gridAtoms.SetReadOnly(row, col, True)
+                    self.gridAtoms.SetCellBackgroundColour(row, col, gray)
+                self.gridAtoms.SetCellValue(row, 11, "Yes" if self.structure.isMagneticAtom(index) else "")
+                self.gridAtoms.SetCellValue(row, 12, self.structure.getMagneticIon(index))
+                for col in phasepanelutils.MAGNETIC_MOMENT_COLUMNS:
+                    enabled = self.structure.hasMagneticMoment(index)
+                    self.gridAtoms.SetReadOnly(row, col, not enabled)
+                    self.gridAtoms.SetCellBackgroundColour(row, col, wx.NullColour if enabled else gray)
 
         self._restrictMolecularADPCells()
         self._refreshMolecularConstraintColumns()
@@ -501,7 +514,15 @@ class PhaseConstraintsPanel(wx.Panel, PDFPanel):
         self.mainFrame.needsSave()
         if self._isMolecularConstraintColumn(j):
             return self._applyMolecularConstraintCellChange(i, j, value)
-        key = self.lAtomConstraints[j - 1] + "({})".format(i + 1)
+        if j in phasepanelutils.MAGNETIC_MOMENT_COLUMNS:
+            if not self.structure.hasMagneticMoment(i + 1):
+                return ""
+            name = phasepanelutils.MAGNETIC_MOMENT_COLUMNS[j]
+        elif 1 <= j <= len(self.lAtomConstraints):
+            name = self.lAtomConstraints[j - 1]
+        else:
+            return None
+        key = f"{name}({i + 1})"
         formula = value.strip()
         if formula != "":
             self.constraints[key] = Constraint(formula)
@@ -516,6 +537,7 @@ class PhaseConstraintsPanel(wx.Panel, PDFPanel):
         return bool(
             self.structure
             and self.structure.hasMolecularMode()
+            and not getattr(self.structure.owner, "hasMagneticMode", lambda: False)()
             and col in (self.UINTRA_COL, self.UINTER_COL)
         )
 

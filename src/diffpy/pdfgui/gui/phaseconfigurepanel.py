@@ -20,7 +20,8 @@ import wx
 import wx.grid
 
 from diffpy.pdfgui.control.constraint import Constraint
-from diffpy.pdfgui.control.controlerrors import TempControlSelectError
+from diffpy.pdfgui.control.controlerrors import ControlValueError, TempControlSelectError
+from diffpy.pdfgui.control.magneticpdf import is_magnetic_cif
 from diffpy.pdfgui.gui import phasepanelutils, tooltips
 from diffpy.pdfgui.gui.insertrowsdialog import InsertRowsDialog
 from diffpy.pdfgui.gui.pdfpanel import PDFPanel
@@ -191,25 +192,12 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         self.checkBoxMagnetic = wx.CheckBox(magnetic_box, label="Magnetic")
         self.sizerMagneticParameters.Add(self.checkBoxMagnetic, 0, wx.ALL, 5)
         self.checkBoxMagnetic.Bind(wx.EVT_CHECKBOX, self._onMagneticParametersToggle)
-        grid_sizer_magnetic = wx.FlexGridSizer(2, 6, 0, 0)
+        grid_sizer_magnetic = wx.GridBagSizer()
         self.magneticParameterGrid = grid_sizer_magnetic
         self.sizerMagneticParameters.Add(grid_sizer_magnetic, 0, wx.EXPAND)
-        self._magneticParameterControls = (
-            ("ordScale", "textCtrlOrdScale", "ordscale"),
-            ("paraScale", "textCtrlParaScale", "parascale"),
-            ("theta (degrees)", "textCtrlMagTheta", "theta"),
-            ("phi (degrees)", "textCtrlMagPhi", "phi"),
-            ("corrLength (Å)", "textCtrlMagCorrLength", "xi"),
+        self._magneticParameterControls = phasepanelutils.addMagneticParameterControls(
+            self, magnetic_box, grid_sizer_magnetic
         )
-        for label, name, _ in self._magneticParameterControls:
-            static = wx.StaticText(magnetic_box, wx.ID_ANY, label)
-            setattr(self, "label" + name.replace("textCtrl", ""), static)
-            grid_sizer_magnetic.Add(static, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.ALL, 5)
-            control = wx.TextCtrl(magnetic_box, wx.ID_ANY, "", style=wx.TE_PROCESS_ENTER)
-            setattr(self, name, control)
-            grid_sizer_magnetic.Add(control, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 0)
-        grid_sizer_magnetic.Add((20, 10), 0, 0, 0)
-        grid_sizer_magnetic.Add((20, 10), 0, 0, 0)
 
         self.sizerMolecularParameters = wx.StaticBoxSizer(wx.StaticBox(self, wx.ID_ANY, ""), wx.HORIZONTAL)
         sizerMain.Add(self.sizerMolecularParameters, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 5)
@@ -330,12 +318,10 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
             "textCtrlRcut": "rcut",
             "textCtrlStepcut": "stepcut",
             "textCtrlSpdiameter": "spdiameter",
-            "textCtrlOrdScale": "ordscale",
-            "textCtrlParaScale": "parascale",
-            "textCtrlMagTheta": "theta",
-            "textCtrlMagPhi": "phi",
-            "textCtrlMagCorrLength": "xi",
         }
+        self.lConstraintsMap.update(
+            (name, key) for _, name, key in self._magneticParameterControls
+        )
         self.lLatticeTextCtrls = (
             "textCtrlA",
             "textCtrlB",
@@ -345,8 +331,21 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
             "textCtrlGamma",
         )
         self._setNumericTextCtrlSizes()
-        for _, name, _ in self._magneticParameterControls:
-            getattr(self, name).SetToolTip("Magnetic structure refinement parameter")
+        for label, name, key in self._magneticParameterControls:
+            control = getattr(self, name)
+            tip = "Magnetic structure refinement parameter"
+            if label == "kvector":
+                control.SetMinSize((60, -1))
+                tip = f"{key} in reciprocal coordinates of the atomic cell. Blank uses the MCIF value or zero."
+            elif key in ("theta", "phi"):
+                tip = "Spin direction angle in degrees"
+            elif key == "xi":
+                tip = "Magnetic correlation length in Å"
+            elif key == "umagiso":
+                tip = "Isotropic magnetic PDF peak-width parameter for this phase, in Å²"
+            elif key == "parascale":
+                tip = "Paramagnetic scale for Unnormalized magnetic PDF"
+            control.SetToolTip(tip)
         self._molecularTextCtrls = (
             "textCtrlMoleculeAtoms",
             "textCtrlUintra",
@@ -422,7 +421,10 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         phasepanelutils.refreshTextCtrls(self)
         pairs = self.structure.getSelectedPairs()
         self.textCtrlIncludedPairs.SetValue(pairs)
-        phasepanelutils.refreshGrid(self)
+        labels = phasepanelutils.atomGridLabels(self)
+        if labels is phasepanelutils.MAGNETIC_ATOM_GRID_LABELS and not self.checkBoxMagnetic.GetValue():
+            labels = phasepanelutils.ATOM_GRID_LABELS
+        phasepanelutils.refreshGrid(self, labels)
         self._refreshMagneticAtomColumns()
         self.restrictConstrainedParameters()
         # wxpython 3.0 on Windows 7 prevents textCtrlA from receiving
@@ -461,6 +463,14 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         self.labelPanelName.SetLabel(title)
         self.sizerMolecularParameters.ShowItems(False)
         self.checkBoxMagnetic.Show(magnetic)
+        if magnetic:
+            default_expanded = is_magnetic_cif(self.structure.magnetic_source)
+            self.checkBoxMagnetic.SetValue(
+                getattr(self.structure, "_magnetic_details_expanded", default_expanded)
+            )
+        self.textCtrlParaScale.Enable(
+            not magnetic or self.structure.usesMagneticParaScale(include_calculations=True)
+        )
         self.sizerMagneticParameters.Show(
             self.magneticParameterGrid, magnetic and self.checkBoxMagnetic.GetValue()
         )
@@ -469,9 +479,9 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         return
 
     def _onMagneticParametersToggle(self, event):
-        """Expand or collapse the magnetic parameter fields."""
-        self.sizerMagneticParameters.Show(self.magneticParameterGrid, event.IsChecked())
-        self.Layout()
+        """Expand or collapse the magnetic fields and atom grid columns."""
+        self.structure._magnetic_details_expanded = event.IsChecked()
+        self.refresh()
 
     def _refreshMolecularAtomColumns(self):
         """Populate molecular atom membership and U columns."""
@@ -501,8 +511,8 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         return
 
     def _refreshMagneticAtomColumns(self):
-        """Populate magnetic-site checkboxes and form-factor ion keys."""
-        if not self.structure or not getattr(self.structure.owner, "hasMagneticMode", lambda: False)():
+        """Populate magnetic sites and their moment components."""
+        if not self._isMagneticAtomColumn(self.MAGNETIC_COL):
             return
         gray = wx.SystemSettings.GetColour(wx.SYS_COLOUR_GRAYTEXT)
         for row in range(self.gridAtoms.GetNumberRows()):
@@ -516,6 +526,17 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
             self.gridAtoms.SetCellValue(row, self.ION_COL, self.structure.getMagneticIon(atom_index))
             self.gridAtoms.SetReadOnly(row, self.ION_COL, not selected)
             self.gridAtoms.SetCellBackgroundColour(row, self.ION_COL, wx.NullColour if selected else gray)
+            has_moment = self.structure.hasMagneticMoment(atom_index)
+            for col, component in phasepanelutils.MAGNETIC_MOMENT_COLUMNS.items():
+                key = f"{component}({atom_index})"
+                value = phasepanelutils.float2str(self.structure.getvar(key)) if has_moment else ""
+                editable = has_moment and key not in self.constraints
+                self.gridAtoms.SetCellValue(row, col, value)
+                self.gridAtoms.SetReadOnly(row, col, not editable)
+                self.gridAtoms.SetCellBackgroundColour(row, col, wx.NullColour if editable else gray)
+        self.gridAtoms.AutoSizeColumn(self.ION_COL, False)
+        for col in phasepanelutils.MAGNETIC_MOMENT_COLUMNS:
+            self.gridAtoms.AutoSizeColumn(col, False)
         return
 
     def _molecularDisplayOrder(self):
@@ -606,26 +627,20 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         """
         if self.structure is None:
             return
-        if self.structure.hasCartesianCoordinates():
-            lattice_ids = [getattr(self, key).GetId() for key in self.lLatticeTextCtrls]
-            if id in lattice_ids:
-                return None
-
         try:
+            for name in self.lLatticeTextCtrls:
+                if id == getattr(self, name).GetId():
+                    if self.structure.hasCartesianCoordinates():
+                        return None
+                    key = self.lConstraintsMap[name]
+                    self.structure.setvar(key, value)
+                    return self.structure.getvar(key)
+            for _, name, key in self._magneticParameterControls:
+                if id == getattr(self, name).GetId():
+                    self.structure.setvar(key, value.strip())
+                    return self.structure.getvar(key)
             value = float(value)
-            if id == self.textCtrlA.GetId():
-                self.structure.lattice.setLatPar(a=value)
-            elif id == self.textCtrlB.GetId():
-                self.structure.lattice.setLatPar(b=value)
-            elif id == self.textCtrlC.GetId():
-                self.structure.lattice.setLatPar(c=value)
-            elif id == self.textCtrlAlpha.GetId():
-                self.structure.lattice.setLatPar(alpha=value)
-            elif id == self.textCtrlBeta.GetId():
-                self.structure.lattice.setLatPar(beta=value)
-            elif id == self.textCtrlGamma.GetId():
-                self.structure.lattice.setLatPar(gamma=value)
-            elif id == self.textCtrlScaleFactor.GetId():
+            if id == self.textCtrlScaleFactor.GetId():
                 self.structure.pdffit["scale"] = value
             elif id == self.textCtrlDelta1.GetId():
                 self.structure.pdffit["delta1"] = value
@@ -714,12 +729,17 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         """Return True for magnetic-site columns in a Magnetic Fit."""
         return bool(
             self.structure
+            and self.checkBoxMagnetic.GetValue()
             and getattr(self.structure.owner, "hasMagneticMode", lambda: False)()
-            and col in (self.MAGNETIC_COL, self.ION_COL)
+            and col in (
+                self.MAGNETIC_COL,
+                self.ION_COL,
+                *phasepanelutils.MAGNETIC_MOMENT_COLUMNS,
+            )
         )
 
     def _applyMagneticAtomCellChange(self, row, col, value):
-        """Update a magnetic-site checkbox or its magnetic ion key."""
+        """Apply a magnetic-site edit."""
         atom_index = row + 1
         if col == self.MAGNETIC_COL:
             self.structure.setMagneticAtom(atom_index, self._cellValueAsBool(value))
@@ -727,7 +747,16 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
             return "1" if self.structure.isMagneticAtom(atom_index) else ""
         if not self.structure.isMagneticAtom(atom_index):
             return ""
-        self.structure.setMagneticIon(atom_index, value)
+        if col == self.ION_COL:
+            self.structure.setMagneticIon(atom_index, value)
+        else:
+            component = phasepanelutils.MAGNETIC_MOMENT_COLUMNS[col]
+            key = f"{component}({atom_index})"
+            try:
+                self.structure.setvar(key, value)
+            except (ValueError, ControlValueError):
+                return None
+            value = phasepanelutils.float2str(self.structure.getvar(key))
         self.mainFrame.needsSave()
         return str(value).strip()
 
@@ -873,14 +902,17 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
 
         # If the right-clicked node is not part of a group, then make sure that
         # it is the only selected cell.
-        append = False
         r = self._row
         c = self._col
-        if self.gridAtoms.IsInSelection(r, c):
-            append = True
-        self.gridAtoms.SelectBlock(r, c, r, c, append)
+        if not self.gridAtoms.IsInSelection(r, c):
+            self.gridAtoms.SelectBlock(r, c, r, c)
 
-        self.popupMenu(self.gridAtoms, event.GetPosition().x, event.GetPosition().y)
+        self.popupMenu(
+            self.gridAtoms,
+            event.GetPosition().x,
+            event.GetPosition().y,
+            magnetic_cell=c == self.MAGNETIC_COL and self._isMagneticAtomColumn(c),
+        )
         event.Skip()
         return
 
@@ -923,7 +955,7 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
             for (top, left), (bottom, right) in zip(tops, bottoms):
                 if left <= j <= right:
                     selected.update((row, j) for row in range(top, bottom + 1))
-            self._selectedCells = list(selected)
+            self._selectedCells = [(row, col) for row, col in selected if col == j]
         while (i, j) in self._selectedCells:
             self._selectedCells.remove((i, j))
         # We need the edited cell to be at the front of the list
@@ -1016,12 +1048,13 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
     # ########################################################################
     # Grid popup menu and handlers
 
-    def popupMenu(self, window, x, y):
+    def popupMenu(self, window, x, y, magnetic_cell=False):
         """Creates the popup menu.
 
         window  --  window, where to popup a menu
         x       --  x coordinate
         y       --  y coordinate
+        magnetic_cell --  whether to offer the magnetic checkbox action
         """
         # only do this part the first time so the events are only bound once
         if not hasattr(self, "insertID"):
@@ -1043,6 +1076,10 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
 
         # make a menu
         menu = wx.Menu()
+        if magnetic_cell:
+            toggle = menu.Append(wx.ID_ANY, "Select/Deselect")
+            menu.Bind(wx.EVT_MENU, self._toggleSelectedMagneticCells, toggle)
+            menu.AppendSeparator()
 
         # add some other items
         menu.Append(self.insertID, "&Insert atoms...")
@@ -1078,6 +1115,25 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
         window.PopupMenu(menu, wx.Point(x, y))
         menu.Destroy()
         return
+
+    def _toggleSelectedMagneticCells(self, event):
+        """Check the selected magnetic cells, or uncheck them if all are checked."""
+        col = self.MAGNETIC_COL
+        selected_atoms = [
+            row + 1
+            for row in range(self.gridAtoms.GetNumberRows())
+            if self.gridAtoms.IsInSelection(row, col)
+        ]
+        if not selected_atoms:
+            return
+
+        magnetic = any(not self.structure.isMagneticAtom(i) for i in selected_atoms)
+        for atom_index in selected_atoms:
+            if self.structure.isMagneticAtom(atom_index) != magnetic:
+                self.structure.setMagneticAtom(atom_index, magnetic)
+        self._refreshMagneticAtomColumns()
+        self.gridAtoms.ForceRefresh()
+        self.mainFrame.needsSave()
 
     def onPopupInsert(self, event):
         """Adds rows to the grid."""
@@ -1128,6 +1184,7 @@ class PhaseConfigurePanel(wx.Panel, PDFPanel):
     def onPopupPaste(self, event):
         """Paste previously copied cells."""
         phasepanelutils.pasteIntoCells(self)
+        self._refreshMagneticAtomColumns()
         return
 
     def onPopupSupercell(self, event):

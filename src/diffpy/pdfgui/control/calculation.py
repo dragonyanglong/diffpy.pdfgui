@@ -27,7 +27,11 @@ from diffpy.pdfgui.control.molecularpdf import (
     structureWithIsotropicU,
     structureWithSelectedIsotropicU,
 )
-from diffpy.pdfgui.control.magneticpdf import calculate_mpdf
+from diffpy.pdfgui.control.magneticpdf import (
+    MAGNETIC_K_COMPONENTS,
+    calculate_mpdf,
+    uses_normalized_mpdf,
+)
 from diffpy.pdfgui.control.pdfcomponent import PDFComponent
 from diffpy.pdfgui.control.pdffitsharp import apply_pdffit_sharpness
 from diffpy.pdfgui.utils import safeCPickleDumps
@@ -291,18 +295,24 @@ class Calculation(PDFComponent):
         return r_gc, g_total
 
     def _calculateMagneticPhase(self, struc):
-        """Calculate one Magnetic PDF phase from its MCIF and site settings."""
+        """Calculate one magnetic PDF phase from its structure and site settings."""
         return calculate_mpdf(
             struc.magnetic_source,
             self.rmin,
             self.rmax,
             self.rstep,
-            normalized=self.mpdf_normalized,
+            normalized=uses_normalized_mpdf(self),
             qmin=self.qmin,
             qmax=self.qmax,
             qdamp=self.qdamp,
             magnetic_ions=struc.magnetic_ions,
             magnetic_atoms=struc.magnetic_atoms,
+            kvector=struc.magneticKVectorToModel(
+                tuple(struc.getvar(key) for key in MAGNETIC_K_COMPONENTS)
+            ),
+            ordscale=struc.getvar("ordscale"),
+            parascale=struc.getvar("parascale"),
+            phase=struc,
         )
 
     def calculate(self):

@@ -18,6 +18,7 @@
 
 import wx
 
+from diffpy.pdfgui.control.magneticpdf import ALLOW_NORMALIZED_MPDF
 from diffpy.pdfgui.gui.pdfpanel import PDFPanel
 from diffpy.pdfgui.gui.wxextensions.textctrlutils import textCtrlAsGridCell
 from diffpy.pdfgui.gui.wxextensions.validators import FLOAT_ONLY, TextValidator
@@ -241,10 +242,8 @@ class CalculationPanel(wx.Panel, PDFPanel):
         """Set the data in the panel."""
         if self.calculation:
             magnetic = getattr(self.calculation.owner, "hasMagneticMode", lambda: False)()
-            self.radioBoxMPDFType.Show(magnetic)
+            self.radioBoxMPDFType.Show(magnetic and ALLOW_NORMALIZED_MPDF)
             self.radioBoxMPDFType.SetSelection(1 if self.calculation.mpdf_normalized else 0)
-            self.radioBoxStype.Show(not magnetic)
-            self.radioBoxPctype.Show(not magnetic)
             self.labelQdamp.Show(True)
             self.textCtrlQdamp.Show(True)
             self.labelQbroad.Show(not magnetic)

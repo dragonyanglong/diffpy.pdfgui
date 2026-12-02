@@ -244,11 +244,28 @@ class PhaseResultsPanel(wx.Panel, PDFPanel):
         """Refreshes wigets on the panel."""
         # This makes the right thing happen in phasepanelutils. It saves a lot
         # of coding.
-        pairs = self.structure.getSelectedPairs()
+        phase = self.structure
+        pairs = phase.getSelectedPairs()
         self.textCtrlIncludedPairs.SetValue(pairs)
+        lattice = phase.getAtomicLattice(self.results.lattice) if self.results is not None else None
+        labels = phasepanelutils.atomGridLabels(self)
         self.structure = self.results
-        phasepanelutils.refreshTextCtrls(self)
-        phasepanelutils.refreshGrid(self)
+        phasepanelutils.refreshTextCtrls(self, lattice)
+        magnetic = labels is phasepanelutils.MAGNETIC_ATOM_GRID_LABELS
+        phasepanelutils.refreshGrid(self, labels if magnetic else None)
+        if magnetic and self.results is not None:
+            moments = getattr(self.results, "magnetic_moments", {})
+            for row in range(self.gridAtoms.GetNumberRows()):
+                index = row + 1
+                if not phase.isMagneticAtom(index):
+                    continue
+                self.gridAtoms.SetCellValue(row, 11, "Yes")
+                self.gridAtoms.SetCellValue(row, 12, phase.getMagneticIon(index))
+                if phase.hasMagneticMoment(index):
+                    values = phase.getMagneticMoment(index, moments)
+                    for col, value in zip(phasepanelutils.MAGNETIC_MOMENT_COLUMNS, values):
+                        self.gridAtoms.SetCellValue(row, col, phasepanelutils.float2str(value))
+            self.gridAtoms.AutoSizeColumns()
         return
 
 

@@ -24,6 +24,16 @@ import copy
 import numpy as np
 
 from diffpy.pdfgui.control.controlerrors import ControlError, ControlStatusError, ControlValueError
+from diffpy.pdfgui.control.fitstructure import LATTICE_VARIABLES
+from diffpy.pdfgui.control.magneticpdf import (
+    MAGNETIC_FIT_PARAMETERS,
+    MAGNETIC_K_COMPONENTS,
+    create_mpdf_model,
+    get_magnetic_kvector,
+    magnetic_fit_function,
+    magnetic_moment_variable,
+    uses_normalized_mpdf,
+)
 from diffpy.pdfgui.control.molecularpdf import (
     moleculeStructure,
     setAtomIsotropicU,
@@ -426,7 +436,7 @@ class Fitting(Organizer):
 
         for struc in self.strucs:
             struc.clearRefined()
-            for key, var in struc.constraints.items():
+            for key, var in struc.activeConstraints().items():
                 self.cmiConstrain(key, var, struc=struc)
 
         for dataset in self.datasets:
@@ -548,11 +558,6 @@ class Fitting(Organizer):
             contribution.newParameter(scale_name, struc.getvar("pscale"))
             phase_scale = getattr(contribution, scale_name)
             if self.hasMagneticMode():
-                from diffpy.pdfgui.control.magneticpdf import (
-                    create_mpdf_model,
-                    rotate_spins_to_angles,
-                )
-
                 magnetic_pdf_parameters = struc.magnetic_pdf_parameters
                 (
                     magnetic_calculator,
@@ -564,41 +569,55 @@ class Fitting(Organizer):
                     dataset.fitrmin,
                     dataset.fitrmax,
                     dataset.fitrstep,
-                    normalized=getattr(dataset, "mpdf_normalized", False),
+                    normalized=uses_normalized_mpdf(dataset),
                     qmin=dataset.qmin,
                     qmax=dataset.qmax,
                     qdamp=dataset.qdamp,
                     magnetic_ions=struc.magnetic_ions,
                     magnetic_atoms=struc.magnetic_atoms,
+                    kvector=struc.magneticKVectorToModel(
+                        tuple(struc.getvar(key) for key in MAGNETIC_K_COMPONENTS)
+                    ),
+                    phase=struc,
                 )
                 function_name = "mpdf_%i_%i" % (didx, sidx)
                 parameter_names = {
                     key: "%s_%s_%i_%i" % (key, "mag", didx, sidx)
-                    for key in ("ordscale", "parascale", "theta", "phi", "xi")
+                    for key in MAGNETIC_FIT_PARAMETERS
                 }
-
-                def magnetic_pdf(ordscale, parascale, theta, phi, xi, rvalue):
-                    magnetic_calculator.ordScale = ordscale
-                    magnetic_calculator.paraScale = parascale
-                    magnetic_structure.corrLength = xi if xi > 0 else 0.0
-                    magnetic_structure.spins[:] = rotate_spins_to_angles(
-                        magnetic_initial_spins, theta, phi
-                    )
-                    rcalc, fcalc, dcalc = magnetic_calculator.calc(both=True)
-                    curve = fcalc if magnetic_pdf_normalized else dcalc
-                    return np.interp(rvalue, rcalc, curve, left=0.0, right=0.0)
-
-                function_args = [
-                    parameter_names[key]
-                    for key in ("ordscale", "parascale", "theta", "phi", "xi")
+                parameter_names.update({
+                    key: f"{name}_mag_{didx}_{sidx}"
+                    for key, name in LATTICE_VARIABLES.items()
+                })
+                moment_keys = [
+                    key for key in struc.activeConstraints()
+                    if magnetic_moment_variable(key) is not None
                 ]
+                for key in moment_keys:
+                    row, axis = magnetic_moment_variable(key)
+                    parameter_names[key] = f"moment_{row}_{axis}_{didx}_{sidx}"
+                magnetic_pdf = magnetic_fit_function(
+                    magnetic_calculator,
+                    magnetic_initial_spins,
+                    magnetic_pdf_normalized,
+                    struc,
+                    moment_keys,
+                )
+                function_args = list(parameter_names.values())
                 contribution.registerFunction(
                     magnetic_pdf,
                     name=function_name,
                     argnames=function_args + ["r"],
                 )
+                initial_values = dict(magnetic_pdf_parameters)
+                parent_kvector = struc.magneticKVectorToParent(
+                    get_magnetic_kvector(magnetic_structure)
+                )
+                initial_values.update(zip(MAGNETIC_K_COMPONENTS, parent_kvector))
+                initial_values.update(zip(LATTICE_VARIABLES, struc.getAtomicLattice().abcABG()))
+                initial_values.update((key, struc.getvar(key)) for key in moment_keys)
                 for key, parameter_name in parameter_names.items():
-                    contribution.get(parameter_name).value = magnetic_pdf_parameters[key]
+                    contribution.get(parameter_name).value = initial_values[key]
                 equation_terms.append(
                     "%s * %s(%s, r)"
                     % (scale_name, function_name, ", ".join(function_args))
@@ -612,6 +631,7 @@ class Fitting(Organizer):
                         "magnetic_pdf_calculator": magnetic_calculator,
                         "magnetic_pdf_structure": magnetic_structure,
                         "magnetic_pdf_initial_spins": magnetic_initial_spins,
+                        "magnetic_pdf_normalized": magnetic_pdf_normalized,
                         "magnetic_pdf_parameters": {
                             key: contribution.get(parameter_name)
                             for key, parameter_name in parameter_names.items()
@@ -977,7 +997,7 @@ class Fitting(Organizer):
         for struc in self.strucs:
             id = struc._getStrId()
             dataNameDict[id] = {}
-            for itemName in struc.constraints.keys():
+            for itemName in struc.activeConstraints():
                 dataNameDict[id][itemName] = self.itemIndex
                 self.itemIndex += 1
 
@@ -1018,7 +1038,7 @@ class Fitting(Organizer):
             # use nameDict for current struc
             nameDict = self.dataNameDict[id]
             # get values for constrained variables
-            for name in struc.constraints.keys():
+            for name in struc.activeConstraints():
                 if struc.refined is None:
                     snapshot[nameDict[name]] = struc.getvar(name)
                 else:
@@ -1081,7 +1101,7 @@ class Fitting(Organizer):
         """Populate refined structure copies using refined parameters."""
         for struc in self.strucs:
             refined = struc.initial.copy()
-            for name, constraint in struc.constraints.items():
+            for name, constraint in struc.activeConstraints().items():
                 refined.setvar(name, constraint.evalFormula(parvalues))
             struc.refined = refined
         return
@@ -1177,6 +1197,12 @@ class Fitting(Organizer):
             refined = struc.refined or struc.initial
             lines.append("Phase %i : %s" % (idx, struc.name))
             lines.append("  Scale factor       : %s" % self._formatCMINumber(refined.getvar("pscale")))
+            if self.hasMagneticMode() and hasattr(refined, "magnetic_pdf_parameters"):
+                umagiso = self._formatValueWithUncertainty(
+                    refined.getvar("umagiso"),
+                    self._constraintUncertainty(struc.constraints.get("umagiso"), uncertainties),
+                )
+                lines.append("  umagiso (Å²)       : %s" % umagiso)
             lines.append("  Particle diameter  : %s" % self._formatApplied(refined.getvar("spdiameter")))
             lines.append("  Step cutoff        : %s" % self._formatApplied(refined.getvar("stepcut")))
             lines.append(
@@ -1194,17 +1220,19 @@ class Fitting(Organizer):
                     "  Uintra / Uinter    : %s / %s"
                     % (self._formatCMINumber(refined.getvar("uintra")), self._formatCMINumber(refined.getvar("uinter")))
                 )
+            lattice = struc.getAtomicLattice(refined.lattice)
             latpars = [
                 self._formatValueWithUncertainty(
-                    refined.getvar("lat(%i)" % i),
+                    value,
                     self._constraintUncertainty(struc.constraints.get("lat(%i)" % i), uncertainties),
                 )
-                for i in range(1, 4)
+                for i, value in enumerate((lattice.a, lattice.b, lattice.c), start=1)
             ]
-            angles = [self._formatResultNumber(refined.getvar("lat(%i)" % i), 5) for i in range(4, 7)]
+            angles = [self._formatResultNumber(value, 5) for value in (lattice.alpha, lattice.beta, lattice.gamma)]
             lines.append("  %-18s : %s    %s    %s" % tuple(["Lattice parameters"] + latpars))
             lines.append("  %-18s : %s    %s    %s" % tuple(["        & angles"] + angles))
-            lines.append("  Atom positions and occupancies:")
+            position_label = "Atom positions in the magnetic cell and occupancies" if struc.mcif_parent_basis else "Atom positions and occupancies"
+            lines.append(f"  {position_label}:")
             for atom in refined:
                 lines.append(
                     "    %-4s %s %s %s %s"
@@ -1333,7 +1361,7 @@ class Fitting(Organizer):
         uncertainties = self._parameterUncertainties(fitresults)
         nfixed = sum(1 for par in self.parameters.values() if par.fixed)
         nrefined = len(self.parameters) - nfixed
-        nconstraints = sum(len(struc.constraints) for struc in self.strucs)
+        nconstraints = sum(len(struc.activeConstraints()) for struc in self.strucs)
         nconstraints += sum(len(dataset.constraints) for dataset in self.datasets)
         lines = [
             "Constraints          : %i" % nconstraints,
@@ -1360,7 +1388,7 @@ class Fitting(Organizer):
         """Return a parameter-index to PDFgui variable label mapping."""
         labels = {}
         for sidx, struc in enumerate(self.strucs, start=1):
-            for var, constraint in struc.constraints.items():
+            for var, constraint in struc.activeConstraints().items():
                 for pidx in self._parameterIndexesInFormula(constraint.formula):
                     labels.setdefault(pidx, "Phase %i %s" % (sidx, var))
         for didx, dataset in enumerate(self.datasets, start=1):
@@ -1440,7 +1468,15 @@ class Fitting(Organizer):
             # do nothing but return finished
             return True
 
-        if len(self.cmirecipe.values):
+        fit_magnetic_lattice = self.hasMagneticMode() and any(
+            LATTICE_VARIABLES.keys() & struc.constraints.keys() for struc in self.strucs
+        )
+        if len(self.cmirecipe.values) and fit_magnetic_lattice:
+            # mPDF bins pair distances. The default finite difference is too
+            # small to move a pair between bins for many lattice parameters.
+            values, _ = leastsq(self.cmirecipe.residual, self.cmirecipe.values, epsfcn=1e-5)
+            self.cmirecipe.residual(values)
+        elif len(self.cmirecipe.values):
             leastsq(self.cmirecipe.residual, self.cmirecipe.values)
         else:
             self.cmirecipe.residual(self.cmirecipe.values)
@@ -1613,13 +1649,22 @@ class Fitting(Organizer):
                     self.cmirecipe.constrain(target["phase_scale"], var_name)
                     constrained_phase_scales.add(scale_id)
                 continue
-            if key_ref in ("ordscale", "parascale", "theta", "phi", "xi"):
+            if key_ref in MAGNETIC_FIT_PARAMETERS:
+                if key_ref == "parascale" and target.get("magnetic_pdf_normalized"):
+                    continue
                 magnetic_pdf_parameters = target.get("magnetic_pdf_parameters")
                 if magnetic_pdf_parameters is None or key_ref not in magnetic_pdf_parameters:
                     raise ControlValueError(
                         "Magnetic parameter %r is only available in a Magnetic Fit" % key_ref
                     )
                 self.cmirecipe.constrain(magnetic_pdf_parameters[key_ref], var_name)
+                continue
+            if generator is None and key_ref == "lat" and key_arg in range(1, 7):
+                lattice_parameter = target["magnetic_pdf_parameters"][f"lat({key_arg})"]
+                self.cmirecipe.constrain(lattice_parameter, var_name)
+                continue
+            if generator is None and magnetic_moment_variable(key) is not None:
+                self.cmirecipe.constrain(target["magnetic_pdf_parameters"][key], var_name)
                 continue
             if generator is None:
                 raise ControlValueError(

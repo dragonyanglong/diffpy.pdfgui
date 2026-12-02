@@ -18,6 +18,7 @@
 
 import wx
 
+from diffpy.pdfgui.control.magneticpdf import ALLOW_NORMALIZED_MPDF
 from diffpy.pdfgui.gui import tooltips
 from diffpy.pdfgui.gui.pdfpanel import PDFPanel
 from diffpy.pdfgui.gui.wxextensions.textctrlutils import textCtrlAsGridCell
@@ -342,7 +343,7 @@ class DataSetConfigurePanel(wx.Panel, PDFPanel):
             return
 
         magnetic = getattr(self.configuration.owner, "hasMagneticMode", lambda: False)()
-        self.radioBoxMPDFType.Show(magnetic)
+        self.radioBoxMPDFType.Show(magnetic and ALLOW_NORMALIZED_MPDF)
         self.radioBoxMPDFType.SetSelection(1 if self.configuration.mpdf_normalized else 0)
 
         stype = self.configuration.stype

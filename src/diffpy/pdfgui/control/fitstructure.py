@@ -24,9 +24,27 @@ import numpy
 
 from diffpy.pdfgui.control.constraint import Constraint
 from diffpy.pdfgui.control.controlerrors import ControlStatusError, ControlTypeError, ControlValueError
+from diffpy.pdfgui.control.magneticpdf import (
+    DEFAULT_MAGNETIC_UISO,
+    MAGNETIC_K_COMPONENTS,
+    default_magnetic_ion,
+    default_magnetic_moment,
+    get_magnetic_kvector,
+    is_magnetic_cif,
+    magnetic_moment_variable,
+    mcif_site_moments,
+    read_mcif_parent_basis,
+    uses_normalized_mpdf,
+)
 from diffpy.pdfgui.control.parameter import Parameter
 from diffpy.pdfgui.control.pdfstructure import PDFStructure
 from diffpy.structure import Atom
+from diffpy.structure.lattice import Lattice
+
+
+LATTICE_VARIABLES = {
+    f"lat({i})": name for i, name in enumerate(("a", "b", "c", "alpha", "beta", "gamma"), start=1)
+}
 
 
 class FitStructure(PDFStructure):
@@ -81,14 +99,19 @@ class FitStructure(PDFStructure):
         self.molecular_mode = False
         self.molecule_atoms = "all"
         self.magnetic_source = ""
+        self.mcif_parent_basis = None
         self.magnetic_ions = {}
         self.magnetic_atoms = set()
+        self.magnetic_moments = {}
+        self.mcif_moments = {}
         self.magnetic_pdf_parameters = {
             "ordscale": 20.0,
             "parascale": 20.0,
             "theta": 90.0,
             "phi": 0.0,
             "xi": 0.0,
+            "umagiso": DEFAULT_MAGNETIC_UISO,
+            **dict.fromkeys(MAGNETIC_K_COMPONENTS),
         }
         self.initial.pdffit["uintra"] = 0.001
         self.initial.pdffit["uinter"] = 0.01
@@ -108,22 +131,29 @@ class FitStructure(PDFStructure):
         """Ensure Magnetic PDF fields exist after reading older projects."""
         if not hasattr(self, "magnetic_source"):
             self.magnetic_source = ""
+        if not hasattr(self, "mcif_parent_basis"):
+            self.mcif_parent_basis = None
         if not hasattr(self, "magnetic_ions"):
             self.magnetic_ions = {}
         if not hasattr(self, "magnetic_atoms"):
             self.magnetic_atoms = set()
+        if not hasattr(self, "magnetic_moments"):
+            self.magnetic_moments = {}
+        if not hasattr(self, "mcif_moments"):
+            self.mcif_moments = {}
         defaults = {
             "ordscale": 20.0,
             "parascale": 20.0,
             "theta": 90.0,
             "phi": 0.0,
             "xi": 0.0,
+            "umagiso": DEFAULT_MAGNETIC_UISO,
+            **dict.fromkeys(MAGNETIC_K_COMPONENTS),
         }
         if not hasattr(self, "magnetic_pdf_parameters"):
-            self.magnetic_pdf_parameters = getattr(self, "magnetic_parameters", defaults)
-        else:
-            for key, value in defaults.items():
-                self.magnetic_pdf_parameters.setdefault(key, value)
+            self.magnetic_pdf_parameters = getattr(self, "magnetic_parameters", {})
+        for key, value in defaults.items():
+            self.magnetic_pdf_parameters.setdefault(key, value)
         return
 
     def _set_cartesian_coordinates(self, enabled):
@@ -205,16 +235,37 @@ class FitStructure(PDFStructure):
         Return instance of StructureParser used to load the data.
         See Structure.read() for more info.
         """
-        if str(format).lower() == "mcif" or str(filename).lower().endswith(".mcif"):
+        if str(format).lower() == "mcif" or is_magnetic_cif(filename):
             from diffpy.mpdf import create_from_mcif
 
             magnetic_structure = create_from_mcif(filename, rmaxAtoms=1)
+            self.mcif_parent_basis = read_mcif_parent_basis(filename)
             source_structure = magnetic_structure.struc
             self.lattice = copy.deepcopy(source_structure.lattice)
             self[:] = copy.deepcopy(source_structure[:])
+            self.magnetic_moments = {}
+            self.mcif_moments = mcif_site_moments(magnetic_structure, self.getAtomicLattice())
+            if magnetic_structure.species:
+                self.magnetic_pdf_parameters.update(
+                    zip(MAGNETIC_K_COMPONENTS, get_magnetic_kvector(magnetic_structure))
+                )
+                for species in magnetic_structure.species.values():
+                    for index in species.strucIdxs:
+                        self.setMagneticAtom(int(index) + 1, True)
+                for species in magnetic_structure.species.values():
+                    # The Fourier components sum to the moment at the site origin.
+                    moment = (species.avgmom + numpy.sum(species.basisvecs, axis=0)).real
+                    if numpy.isfinite(moment).all() and numpy.linalg.norm(moment) > 0:
+                        x, y, z = moment
+                        self.setvar("theta", numpy.degrees(numpy.arctan2(numpy.hypot(x, y), z)))
+                        self.setvar("phi", numpy.degrees(numpy.arctan2(y, x)))
+                        break
             p = SimpleNamespace(format="mcif")
         else:
             p = PDFStructure.read(self, filename, format)
+            self.mcif_parent_basis = None
+            self.magnetic_moments = {}
+            self.mcif_moments = {}
         self.magnetic_source = os.path.abspath(filename)
         # update data only after successful reading
         self._update_custom_spacegroup(p)
@@ -264,8 +315,40 @@ class FitStructure(PDFStructure):
         """Set a regular phase variable or one magnetic fit parameter."""
         key = str(var).strip()
         self._ensure_magnetic_pdf_defaults()
+        target = magnetic_moment_variable(key)
+        if target is not None:
+            atom_index, axis = target
+            if not self.hasMagneticMoment(atom_index):
+                raise ControlValueError("Select the magnetic atom and set its ion first")
+            component = float(value)
+            if not numpy.isfinite(component):
+                raise ControlValueError("Magnetic moment components must be finite")
+            # Only store edited components so the others can still use defaults.
+            self.magnetic_moments.setdefault(atom_index, {})[axis] = component
+            return
+        if key in LATTICE_VARIABLES and self.mcif_parent_basis is not None:
+            lattice = self.getAtomicLattice()
+            lattice.setLatPar(**{LATTICE_VARIABLES[key]: float(value)})
+            self.lattice = self.modelLatticeFromAtomic(lattice)
+            return
         if key in self.magnetic_pdf_parameters:
-            self.magnetic_pdf_parameters[key] = float(value)
+            if key in MAGNETIC_K_COMPONENTS:
+                value = None if value is None or value == "" else float(value)
+                if value is not None and not numpy.isfinite(value):
+                    raise ControlValueError("The kvector components must be finite")
+                if self.mcif_parent_basis is not None:
+                    index = MAGNETIC_K_COMPONENTS.index(key)
+                    vector = [self.getvar(component) for component in MAGNETIC_K_COMPONENTS]
+                    vector[index] = value
+                    self.magnetic_pdf_parameters.update(
+                        zip(MAGNETIC_K_COMPONENTS, self.magneticKVectorToModel(vector))
+                    )
+                    return
+            else:
+                value = float(value)
+                if key == "umagiso" and (not numpy.isfinite(value) or value <= 0):
+                    raise ControlValueError("umagiso must be a positive finite number in Å²")
+            self.magnetic_pdf_parameters[key] = value
             return
         return PDFStructure.setvar(self, key, value)
 
@@ -273,9 +356,60 @@ class FitStructure(PDFStructure):
         """Get a regular phase variable or one magnetic fit parameter."""
         key = str(var).strip()
         self._ensure_magnetic_pdf_defaults()
+        target = magnetic_moment_variable(key)
+        if target is not None:
+            atom_index, axis = target
+            return self.getMagneticMoment(atom_index)[axis]
+        if key in LATTICE_VARIABLES and self.mcif_parent_basis is not None:
+            return getattr(self.getAtomicLattice(), LATTICE_VARIABLES[key])
+        if key in MAGNETIC_K_COMPONENTS and self.mcif_parent_basis is not None:
+            _, _, model_default = self.mcif_parent_basis
+            model_vector = tuple(
+                model_default[i] if self.magnetic_pdf_parameters[component] is None
+                else self.magnetic_pdf_parameters[component]
+                for i, component in enumerate(MAGNETIC_K_COMPONENTS)
+            )
+            return self.magneticKVectorToParent(model_vector)[MAGNETIC_K_COMPONENTS.index(key)]
         if key in self.magnetic_pdf_parameters:
             return self.magnetic_pdf_parameters[key]
         return PDFStructure.getvar(self, key)
+
+    def getAtomicLattice(self, lattice=None):
+        """Return the lattice in the parent atomic cell for display."""
+        if lattice is None:
+            lattice = self.lattice
+        if getattr(self, "mcif_parent_basis", None) is None:
+            return lattice
+        matrix, _, _ = self.mcif_parent_basis
+        return Lattice(base=numpy.linalg.solve(matrix, lattice.base))
+
+    def modelLatticeFromAtomic(self, lattice):
+        """Convert an edited atomic lattice to the cell used by the magnetic model."""
+        if self.mcif_parent_basis is None:
+            return lattice
+        matrix, _, _ = self.mcif_parent_basis
+        return Lattice(base=numpy.dot(matrix, lattice.base))
+
+    def magneticKVectorToModel(self, vector):
+        """Convert the displayed parent vector to the calculator's cell."""
+        if self.mcif_parent_basis is None:
+            return tuple(vector)
+        matrix, parent_default, model_default = self.mcif_parent_basis
+        vector = numpy.array(
+            [base if value is None else value for value, base in zip(vector, parent_default)]
+        )
+        converted = numpy.asarray(model_default) + numpy.dot(matrix, vector - parent_default)
+        return tuple(map(float, converted))
+
+    def magneticKVectorToParent(self, vector):
+        """Convert the calculator vector, preserving the MCIF's choice of representative."""
+        if self.mcif_parent_basis is None:
+            return tuple(vector)
+        matrix, parent_default, model_default = self.mcif_parent_basis
+        converted = numpy.asarray(parent_default) + numpy.linalg.solve(
+            matrix, numpy.asarray(vector) - model_default
+        )
+        return tuple(map(float, converted))
 
     def setMagneticAtom(self, atom_index, magnetic):
         """Mark one 1-based atom row as magnetic or non-magnetic."""
@@ -285,10 +419,18 @@ class FitStructure(PDFStructure):
         self.magnetic_atoms = set(getattr(self, "magnetic_atoms", set()))
         if magnetic:
             self.magnetic_atoms.add(atom_index)
+            self._fillDefaultMagneticIon(atom_index)
         else:
             self.magnetic_atoms.discard(atom_index)
             self.magnetic_ions.pop(atom_index, None)
         return
+
+    def _fillDefaultMagneticIon(self, atom_index):
+        """Fill an empty ion value when the atom element has a form factor."""
+        if not self.getMagneticIon(atom_index):
+            ion = default_magnetic_ion(self[atom_index - 1].element)
+            if ion:
+                self.setMagneticIon(atom_index, ion)
 
     def getMagneticIon(self, atom_index):
         """Return the selected magnetic form-factor key for an atom row."""
@@ -297,6 +439,20 @@ class FitStructure(PDFStructure):
     def isMagneticAtom(self, atom_index):
         """Return whether an atom row has a magnetic ion form factor."""
         return int(atom_index) in getattr(self, "magnetic_atoms", set())
+
+    def hasMagneticMoment(self, atom_index):
+        """Return whether this row can have magnetic moment values or constraints."""
+        return self.isMagneticAtom(atom_index) and bool(self.getMagneticIon(atom_index))
+
+    def getMagneticMoment(self, atom_index, overrides=None):
+        """Return the site moment components in the displayed crystal basis."""
+        defaults = self.mcif_moments.get(atom_index)
+        if defaults is None:
+            defaults = default_magnetic_moment(self.getMagneticIon(atom_index))
+        if overrides is None:
+            overrides = self.magnetic_moments
+        components = overrides.get(atom_index, {})
+        return tuple(components.get(axis, value) for axis, value in enumerate(defaults))
 
     def __getattr__(self, name):
         """Map self.initial to self.
@@ -330,6 +486,25 @@ class FitStructure(PDFStructure):
         """
         raise ControlStatusError("CMI fitting results are populated by Fitting.refine_step()")
 
+    def usesMagneticParaScale(self, include_calculations=False):
+        """Return whether the phase has any output that uses the paramagnetic scale."""
+        outputs = list(getattr(self.owner, "datasets", ()))
+        if include_calculations:
+            outputs.extend(getattr(self.owner, "calcs", ()))
+        return not outputs or any(not uses_normalized_mpdf(output) for output in outputs)
+
+    def activeConstraints(self):
+        """Return the constraints that apply to the fit's datasets."""
+        constraints = {}
+        for name, constraint in self.constraints.items():
+            if name == "parascale" and not self.usesMagneticParaScale():
+                continue
+            target = magnetic_moment_variable(name)
+            if target is not None and not self.hasMagneticMoment(target[0]):
+                continue
+            constraints[name] = constraint
+        return constraints
+
     def findParameters(self):
         """Obtain dictionary of parameters used by self.constraints. The
         keys of returned dictionary are integer parameter indices, and
@@ -338,8 +513,19 @@ class FitStructure(PDFStructure):
         returns dictionary of indices and Parameter instances
         """
         foundpars = {}
-        for var, con in self.constraints.items():
-            con.guess(self.initial.getvar(var))
+        source_kvector = None
+        for var, con in self.activeConstraints().items():
+            value = self.initial.getvar(var)
+            if var in MAGNETIC_K_COMPONENTS and value is None:
+                if source_kvector is None:
+                    source_kvector = (0.0, 0.0, 0.0)
+                    if is_magnetic_cif(self.magnetic_source):
+                        from diffpy.mpdf import create_from_mcif
+
+                        source = create_from_mcif(self.magnetic_source, rmaxAtoms=1)
+                        source_kvector = get_magnetic_kvector(source)
+                value = source_kvector[MAGNETIC_K_COMPONENTS.index(var)]
+            con.guess(value)
             for pidx, pguess in con.parguess.items():
                 # skip if already found
                 if pidx in foundpars:
@@ -365,7 +551,7 @@ class FitStructure(PDFStructure):
             else:
                 parvalues[pidx] = float(par)
         # evaluate constraints
-        for var, con in self.constraints.items():
+        for var, con in self.activeConstraints().items():
             self.initial.setvar(var, con.evalFormula(parvalues))
         return
 
@@ -394,7 +580,7 @@ class FitStructure(PDFStructure):
         """
         rv = {}
         # atom variable pattern
-        avpat = re.compile(r"^([xyz]|occ|u11|u22|u33|u12|u13|u23)\((\d+)\)")
+        avpat = re.compile(r"^([xyz]|occ|u11|u22|u33|u12|u13|u23|m[xyz])\((\d+)\)")
         for var in list(self.constraints.keys()):
             m = avpat.match(var)
             if not m:
@@ -913,14 +1099,19 @@ class FitStructure(PDFStructure):
                 other.refined = None
             else:
                 other.refined = self.refined.copy(other.refined)
+                if hasattr(self.refined, "magnetic_moments"):
+                    other.refined.magnetic_moments = copy.deepcopy(self.refined.magnetic_moments)
         # copy constraints
         other.constraints = copy.deepcopy(self.constraints)
         other.selected_pairs = self.selected_pairs
         other.molecular_mode = self.hasMolecularMode()
         other.molecule_atoms = self.getMoleculeAtoms()
         other.magnetic_source = getattr(self, "magnetic_source", "")
+        other.mcif_parent_basis = getattr(self, "mcif_parent_basis", None)
         other.magnetic_ions = copy.deepcopy(getattr(self, "magnetic_ions", {}))
         other.magnetic_atoms = copy.deepcopy(getattr(self, "magnetic_atoms", set()))
+        other.magnetic_moments = copy.deepcopy(getattr(self, "magnetic_moments", {}))
+        other.mcif_moments = copy.deepcopy(getattr(self, "mcif_moments", {}))
         other.magnetic_pdf_parameters = copy.deepcopy(
             getattr(self, "magnetic_pdf_parameters", getattr(self, "magnetic_parameters", {}))
         )
@@ -942,11 +1133,6 @@ class FitStructure(PDFStructure):
         rootDict = z.fileTree[subs[0]][subs[1]][subs[2]][subs[3]]
         strudata = asunicode(z.read(subpath + "initial"))
         self.initial.readStr(strudata, "pdffit")
-        # refined
-        if "refined" in rootDict:
-            self.refined = PDFStructure(self.name)
-            refdata = asunicode(z.read(subpath + "refined"))
-            self.refined.readStr(refdata, "pdffit")
         # constraints
         if "constraints" in rootDict:
             self.constraints = CtrlUnpickler.loads(z.read(subpath + "constraints"))
@@ -976,10 +1162,23 @@ class FitStructure(PDFStructure):
             self.molecule_atoms = asunicode(z.read(subpath + "molecule_atoms"))
         if "magnetic_source" in rootDict:
             self.magnetic_source = asunicode(z.read(subpath + "magnetic_source"))
+        if "mcif_parent_basis" in rootDict:
+            self.mcif_parent_basis = CtrlUnpickler.loads(z.read(subpath + "mcif_parent_basis"))
+        elif is_magnetic_cif(self.magnetic_source) and os.path.isfile(self.magnetic_source):
+            self.mcif_parent_basis = read_mcif_parent_basis(self.magnetic_source)
         if "magnetic_ions" in rootDict:
             self.magnetic_ions = CtrlUnpickler.loads(z.read(subpath + "magnetic_ions"))
         if "magnetic_atoms" in rootDict:
             self.magnetic_atoms = set(CtrlUnpickler.loads(z.read(subpath + "magnetic_atoms")))
+        if "magnetic_moments" in rootDict:
+            self.magnetic_moments = CtrlUnpickler.loads(z.read(subpath + "magnetic_moments"))
+        if "mcif_moments" in rootDict:
+            self.mcif_moments = CtrlUnpickler.loads(z.read(subpath + "mcif_moments"))
+        elif is_magnetic_cif(self.magnetic_source) and os.path.isfile(self.magnetic_source):
+            from diffpy.mpdf import create_from_mcif
+
+            model = create_from_mcif(self.magnetic_source, rmaxAtoms=1)
+            self.mcif_moments = mcif_site_moments(model, self.getAtomicLattice())
         if "magnetic_pdf_parameters" in rootDict:
             self.magnetic_pdf_parameters = CtrlUnpickler.loads(z.read(subpath + "magnetic_pdf_parameters"))
         elif "magnetic_parameters" in rootDict:
@@ -989,6 +1188,24 @@ class FitStructure(PDFStructure):
                 self.initial.pdffit[key] = float(asunicode(z.read(subpath + key)))
         self._ensure_molecular_defaults()
         self._ensure_magnetic_pdf_defaults()
+        for atom_index in self.magnetic_atoms:
+            if 1 <= atom_index <= len(self):
+                self._fillDefaultMagneticIon(atom_index)
+        self.refined = None
+        if "refined" in rootDict:
+            if "refined_magnetic_pdf_parameters" in rootDict:
+                self.refined = self.copy()
+                self.refined.magnetic_pdf_parameters.update(
+                    CtrlUnpickler.loads(z.read(subpath + "refined_magnetic_pdf_parameters"))
+                )
+            else:
+                self.refined = PDFStructure(self.name)
+            refdata = asunicode(z.read(subpath + "refined"))
+            self.refined.readStr(refdata, "pdffit")
+            if "refined_magnetic_moments" in rootDict:
+                self.refined.magnetic_moments = CtrlUnpickler.loads(
+                    z.read(subpath + "refined_magnetic_moments")
+                )
         return
 
     def save(self, z, subpath):
@@ -1002,6 +1219,16 @@ class FitStructure(PDFStructure):
         z.writestr(subpath + "initial", self.initial.writeStr("pdffit"))
         if self.refined:
             z.writestr(subpath + "refined", self.refined.writeStr("pdffit"))
+            moments = getattr(self.refined, "magnetic_moments", {})
+            if moments:
+                z.writestr(subpath + "refined_magnetic_moments", safeCPickleDumps(moments))
+            if self.owner and self.owner.hasMagneticMode():
+                parameters = getattr(self.refined, "magnetic_pdf_parameters", {})
+                if parameters:
+                    z.writestr(
+                        subpath + "refined_magnetic_pdf_parameters",
+                        safeCPickleDumps(parameters),
+                    )
         if self.constraints:
             spkl = safeCPickleDumps(self.constraints)
             z.writestr(subpath + "constraints", spkl)
@@ -1021,10 +1248,16 @@ class FitStructure(PDFStructure):
             z.writestr(subpath + "molecule_atoms", self.getMoleculeAtoms())
         if self.magnetic_source:
             z.writestr(subpath + "magnetic_source", self.magnetic_source)
+        if self.mcif_parent_basis is not None:
+            z.writestr(subpath + "mcif_parent_basis", safeCPickleDumps(self.mcif_parent_basis))
         if self.magnetic_ions:
             z.writestr(subpath + "magnetic_ions", safeCPickleDumps(self.magnetic_ions))
         if self.magnetic_atoms:
             z.writestr(subpath + "magnetic_atoms", safeCPickleDumps(self.magnetic_atoms))
+        if self.magnetic_moments:
+            z.writestr(subpath + "magnetic_moments", safeCPickleDumps(self.magnetic_moments))
+        if self.mcif_moments:
+            z.writestr(subpath + "mcif_moments", safeCPickleDumps(self.mcif_moments))
         if self.magnetic_pdf_parameters and (
             self.magnetic_source or (self.owner and self.owner.hasMagneticMode())
         ):

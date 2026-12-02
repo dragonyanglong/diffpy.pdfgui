@@ -197,6 +197,8 @@ class PDFGuiControl:
         return: Calculation reference
         """
         calculation = Calculation(name)
+        if getattr(targetID, "hasMagneticMode", lambda: False)():
+            calculation.stype = "N"
         if any(struc.hasCartesianCoordinates() for struc in targetID.strucs):
             calculation.pctype = "DPC"
         targetID.add(calculation, position)
@@ -254,6 +256,8 @@ class PDFGuiControl:
         # insert to target
         dataset = FitDataSet(name)
         dataset.readObs(filename)
+        if getattr(targetID, "hasMagneticMode", lambda: False)():
+            dataset.stype = "N"
         targetID.add(dataset, position)
         return dataset
 

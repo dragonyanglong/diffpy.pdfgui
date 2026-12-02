@@ -16,6 +16,7 @@
 
 import wx
 
+from diffpy.pdfgui.control.magneticpdf import MAGNETIC_MOMENT_COMPONENTS
 from diffpy.utils.wx import gridutils
 
 # List of row entries taken from the clipboard
@@ -39,7 +40,44 @@ ATOM_GRID_LABELS = [
 ]
 
 MOLECULAR_ATOM_GRID_LABELS = ATOM_GRID_LABELS + ["molecule", "Uintra", "Uinter"]
-MAGNETIC_ATOM_GRID_LABELS = ATOM_GRID_LABELS + ["magnetic", "ion"]
+MAGNETIC_ATOM_GRID_LABELS = ATOM_GRID_LABELS + ["magnetic", "ion", *MAGNETIC_MOMENT_COMPONENTS]
+MAGNETIC_MOMENT_COLUMNS = {
+    MAGNETIC_ATOM_GRID_LABELS.index(component): component
+    for component in MAGNETIC_MOMENT_COMPONENTS
+}
+
+
+def addMagneticParameterControls(panel, parent, grid, suffix=""):
+    """Add the two rows of magnetic parameters and return their field mappings."""
+    fields = (
+        (0, 0, "ordscale", (("OrdScale", "ordscale"),)),
+        (0, 2, "parascale", (("ParaScale", "parascale"),)),
+        (0, 4, "kvector", (("MagKx", "kx"), ("MagKy", "ky"), ("MagKz", "kz"))),
+        (1, 0, "theta", (("MagTheta", "theta"),)),
+        (1, 2, "phi", (("MagPhi", "phi"),)),
+        (1, 4, "corrlength", (("MagCorrLength", "xi"),)),
+        (1, 6, "umagiso", (("MagUiso", "umagiso"),)),
+    )
+    controls = []
+    for row, col, label, entries in fields:
+        grid.Add(
+            wx.StaticText(parent, label=label),
+            pos=(row, col),
+            flag=wx.ALIGN_CENTER_VERTICAL | wx.ALIGN_RIGHT | wx.ALL,
+            border=5,
+        )
+        group = wx.BoxSizer(wx.HORIZONTAL)
+        for stem, key in entries:
+            name = "textCtrl" + stem + suffix
+            control = wx.TextCtrl(parent, style=wx.TE_PROCESS_ENTER)
+            setattr(panel, name, control)
+            controls.append((label, name, key))
+            if label == "kvector":
+                control.SetHint(key)
+            group.Add(control, 0, wx.RIGHT, 3 if label == "kvector" else 0)
+        # The three kvector inputs share the space above corrlength and umagiso.
+        grid.Add(group, pos=(row, col + 1), span=(1, len(entries)), flag=wx.ALIGN_CENTER_VERTICAL)
+    return controls
 
 
 def float2str(x):
@@ -59,9 +97,10 @@ def atomGridLabels(panel):
     return ATOM_GRID_LABELS
 
 
-def configureAtomGridColumns(panel):
+def configureAtomGridColumns(panel, labels=None):
     """Adjust atom grid column count and labels for the current structure."""
-    labels = atomGridLabels(panel)
+    if labels is None:
+        labels = atomGridLabels(panel)
     grid = panel.gridAtoms
     ncols = grid.GetNumberCols()
     if ncols < len(labels):
@@ -73,7 +112,7 @@ def configureAtomGridColumns(panel):
     return labels
 
 
-def refreshTextCtrls(panel):
+def refreshTextCtrls(panel, lattice=None):
     """Refreshes the TextCtrls on the panel.
 
     This is used by phaseconfigurepanel and phaseresultspanel.
@@ -105,12 +144,16 @@ def refreshTextCtrls(panel):
     else:
         # update panel with values from panel.structure
         # update textctrls
-        panel.textCtrlA.SetValue(float2str(panel.structure.lattice.a))
-        panel.textCtrlB.SetValue(float2str(panel.structure.lattice.b))
-        panel.textCtrlC.SetValue(float2str(panel.structure.lattice.c))
-        panel.textCtrlAlpha.SetValue(float2str(panel.structure.lattice.alpha))
-        panel.textCtrlBeta.SetValue(float2str(panel.structure.lattice.beta))
-        panel.textCtrlGamma.SetValue(float2str(panel.structure.lattice.gamma))
+        if lattice is None:
+            lattice = panel.structure.lattice
+            if hasattr(panel.structure, "getAtomicLattice"):
+                lattice = panel.structure.getAtomicLattice()
+        panel.textCtrlA.SetValue(float2str(lattice.a))
+        panel.textCtrlB.SetValue(float2str(lattice.b))
+        panel.textCtrlC.SetValue(float2str(lattice.c))
+        panel.textCtrlAlpha.SetValue(float2str(lattice.alpha))
+        panel.textCtrlBeta.SetValue(float2str(lattice.beta))
+        panel.textCtrlGamma.SetValue(float2str(lattice.gamma))
         panel.textCtrlScaleFactor.SetValue(float2str(panel.structure.pdffit["scale"]))
         panel.textCtrlDelta1.SetValue(float2str(panel.structure.pdffit["delta1"]))
         panel.textCtrlDelta2.SetValue(float2str(panel.structure.pdffit["delta2"]))
@@ -119,12 +162,12 @@ def refreshTextCtrls(panel):
         panel.textCtrlStepcut.SetValue(float2str(panel.structure.pdffit["stepcut"]))
         panel.textCtrlSpdiameter.SetValue(float2str(panel.structure.pdffit["spdiameter"]))
         for _, name, parameter in getattr(panel, "_magneticParameterControls", ()):
-            if hasattr(panel, name):
-                getattr(panel, name).SetValue(float2str(panel.structure.getvar(parameter)))
+            value = panel.structure.getvar(parameter)
+            getattr(panel, name).SetValue("" if value is None else float2str(value))
     return
 
 
-def refreshGrid(panel):
+def refreshGrid(panel, labels=None):
     """Refreshes grid on the panel.
 
     This is used by phaseconfigurepanel and phaseresultspanel.
@@ -145,7 +188,7 @@ def refreshGrid(panel):
         panel.gridAtoms.BeginBatch()
 
         # set column labels
-        configureAtomGridColumns(panel)
+        configureAtomGridColumns(panel, labels)
 
         # make sure grid has correct number of rows and blank it
         natoms = len(panel.structure)
